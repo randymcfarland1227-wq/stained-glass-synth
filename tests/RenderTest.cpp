@@ -2,6 +2,7 @@
 // Plays every preset/kit, checks levels and NaNs, fuzzes parameters, writes WAV demos.
 #include "Synth/SynthProcessor.h"
 #include "Drums/DrumsProcessor.h"
+#include "Synth/SynthEditor.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <iostream>
 #include <map>
@@ -95,6 +96,14 @@ void addNote (std::vector<Event>& ev, int note, double beat, double len, float v
     ev.push_back ({ beat + len, juce::MidiMessage::noteOff (1, note) });
 }
 
+int findProgram (juce::AudioProcessor& p, const juce::String& name)
+{
+    for (int i = 0; i < p.getNumPrograms(); ++i)
+        if (p.getProgramName (i) == name) return i;
+    std::cout << "  FAIL: no sound named " << name << "\n"; ++failures;
+    return 0;
+}
+
 std::vector<Event> chordProgression (int transpose = 0)
 {
     // Fmaj9 - Em7 - Dm9 - Cmaj7(add9): lush, slightly melancholy
@@ -118,19 +127,25 @@ int main (int argc, char** argv)
     outDir.createDirectory();
 
     // ---------------- Synth presets
-    std::cout << "== Stained Glass presets\n";
+    std::cout << "== Synths sounds\n";
     std::map<juce::String, juce::AudioBuffer<float>> keep;
     {
         sg::StainedGlassProcessor synth;
         for (int p = 0; p < synth.getNumPrograms(); ++p)
         {
             synth.setCurrentProgram (p);
+            const auto cat = sg::StainedGlassProcessor::presetInfo()[(size_t) p].category;
             const bool mono = synth.apvts.getRawParameterValue ("mono")->load() > 0.5f;
             std::vector<Event> ev;
             if (mono)
             {
                 const int line[] = { 36, 36, 43, 41, 39, 41, 36, 48 };
-                for (int i = 0; i < 8; ++i) addNote (ev, line[i] + (synth.getProgramName (p).contains ("Lead") ? 36 : 0), i * 0.5, 0.55);
+                for (int i = 0; i < 8; ++i) addNote (ev, line[i] + (cat == "Lead" ? 36 : 0), i * 0.5, 0.55);
+            }
+            else if (cat == "Pluck" || synth.getProgramName (p) == "Glitter Shimmer")
+            {
+                const int arp[] { 60, 64, 67, 71, 72, 71, 67, 64 };
+                for (int i = 0; i < 8; ++i) addNote (ev, arp[i], i * 0.25, 0.2);
             }
             else
                 for (int n : { 60, 64, 67, 71 }) addNote (ev, n, 0.0, 4.0);
@@ -172,10 +187,30 @@ int main (int argc, char** argv)
         sg::StainedGlassProcessor other; other.setStateInformation (mb.getData(), (int) mb.getSize());
         check (other.getCurrentProgram() == 3, "synth state program restore");
         check (std::abs (other.apvts.getRawParameterValue ("flt_cutoff")->load() - synth.apvts.getRawParameterValue ("flt_cutoff")->load()) < 0.01f, "synth state param restore");
+
+        // A project saved by v1.0: old list position, no v2 controls. It must load the right name and settings.
+        {
+            sg::StainedGlassProcessor v1;
+            v1.setCurrentProgram (findProgram (v1, "Titan Growl"));   // leave v2 controls non-default first
+            auto tree = v1.apvts.copyState();
+            for (auto id : { "pitch_env", "pitch_env_time", "fm_amount", "lfo_fm", "lofi_wobble", "fx_drive_type" })
+                tree.removeChild (tree.getChildWithProperty ("id", id), nullptr);
+            tree.getChildWithProperty ("id", "flt_cutoff").setProperty ("value", 1234.0f, nullptr);
+            tree.getChildWithProperty ("id", "flt_type").setProperty ("value", 0.0f, nullptr);
+            tree.setProperty ("program", 6, nullptr);   // v1 "Marble Growl Bass"
+            tree.removeProperty ("programName", nullptr);
+            juce::MemoryBlock old; v1.copyXmlToBinary (*tree.createXml(), old);
+            sg::StainedGlassProcessor loaded; loaded.setCurrentProgram (findProgram (loaded, "Titan Growl"));
+            loaded.setStateInformation (old.getData(), (int) old.getSize());
+            check (loaded.getProgramName (loaded.getCurrentProgram()) == "Marble Growl Bass", "v1 project shows its sound name");
+            check (std::abs (loaded.apvts.getRawParameterValue ("flt_cutoff")->load() - 1234.0f) < 1.0f, "v1 project keeps its settings");
+            check (loaded.apvts.getRawParameterValue ("fm_amount")->load() == 0.0f
+                   && loaded.apvts.getRawParameterValue ("fx_drive_type")->load() == 0.0f, "v1 project gets default v2 controls");
+        }
     }
 
     // ---------------- Drums
-    std::cout << "== Marble kits\n";
+    std::cout << "== Drums kits\n";
     std::vector<Event> beat;
     for (int bar = 0; bar < 2; ++bar)
     {
@@ -224,12 +259,12 @@ int main (int argc, char** argv)
     // ---------------- Demo loop: chords + bass + drums at 150 bpm
     {
         const double bpm = 150.0, secs = 16 * 60.0 / bpm + 2.0;
-        sg::StainedGlassProcessor chords; chords.setCurrentProgram (0);
+        sg::StainedGlassProcessor chords; chords.setCurrentProgram (findProgram (chords, "Stained Glass Chords"));
         auto c = render (chords, chordProgression(), secs, 48000.0, 512, bpm);
-        sg::StainedGlassProcessor wob; wob.setCurrentProgram (1);
+        sg::StainedGlassProcessor wob; wob.setCurrentProgram (findProgram (wob, "Wobble Chords"));
         std::vector<Event> wobEv; for (auto& e : chordProgression (12)) if (e.beat >= 8) wobEv.push_back (e);
         auto w = render (wob, wobEv, secs, 48000.0, 512, bpm);
-        sg::StainedGlassProcessor bass; bass.setCurrentProgram (5);
+        sg::StainedGlassProcessor bass; bass.setCurrentProgram (findProgram (bass, "Velvet Sub Bass"));
         std::vector<Event> bassEv;
         const int roots[] = { 41, 40, 38, 36 };
         for (int bar = 0; bar < 4; ++bar) { addNote (bassEv, roots[bar] - 12, bar * 4.0, 2.4); addNote (bassEv, roots[bar] - 12, bar * 4.0 + 2.5, 1.3); }
@@ -259,15 +294,25 @@ int main (int argc, char** argv)
         {
             sg::StainedGlassProcessor synth;
             std::unique_ptr<juce::AudioProcessorEditor> ed (synth.createEditor());
-            auto img = ed->createComponentSnapshot (ed->getLocalBounds());
-            juce::PNGImageFormat png; juce::FileOutputStream fos (outDir.getChildFile ("ui_stained_glass.png"));
-            fos.setPosition (0); fos.truncate(); png.writeImageToStream (img, fos);
+            synth.setCurrentProgram (findProgram (synth, "Titan Growl"));
+            auto snap = [&] (const juce::String& file)
+            {
+                auto img = ed->createComponentSnapshot (ed->getLocalBounds());
+                juce::PNGImageFormat png; juce::FileOutputStream fos (outDir.getChildFile (file));
+                fos.setPosition (0); fos.truncate(); png.writeImageToStream (img, fos);
+            };
+            snap ("ui_synths.png");
+            if (auto* se = dynamic_cast<sg::StainedGlassEditor*> (ed.get()))
+            {
+                se->setAdvanced (true);
+                snap ("ui_synths_all.png");
+            }
         }
         {
             sg::MarbleDrumsProcessor drums;
             std::unique_ptr<juce::AudioProcessorEditor> ed (drums.createEditor());
             auto img = ed->createComponentSnapshot (ed->getLocalBounds());
-            juce::PNGImageFormat png; juce::FileOutputStream fos (outDir.getChildFile ("ui_marble.png"));
+            juce::PNGImageFormat png; juce::FileOutputStream fos (outDir.getChildFile ("ui_drums.png"));
             fos.setPosition (0); fos.truncate(); png.writeImageToStream (img, fos);
         }
         std::cout << "== UI snapshots written\n";

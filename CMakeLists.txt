@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(StainedGlassSuite VERSION 1.0.0)
+project(StainedGlassSuite VERSION 2.0.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -27,7 +27,8 @@ set(SG_COMMON_DEFS
     JUCE_VST3_CAN_REPLACE_VST2=0
     JUCE_DISPLAY_SPLASH_SCREEN=0)
 
-function(sg_plugin target product code category bundle)
+# product = bundle file name (kept from v1 so the update installs over it), display = name shown in Ableton
+function(sg_plugin target product display code category bundle)
     juce_add_plugin(${target}
         COMPANY_NAME "Randy McFarland"
         BUNDLE_ID ${bundle}
@@ -41,6 +42,8 @@ function(sg_plugin target product code category bundle)
         PLUGIN_CODE ${code}
         FORMATS ${SG_FORMATS}
         PRODUCT_NAME "${product}"
+        PLUGIN_NAME "${display}"
+        DESCRIPTION "${display} by Randy McFarland"
         VST3_CATEGORIES Instrument ${category}
         AU_MAIN_TYPE kAudioUnitType_MusicDevice)
     target_include_directories(${target} PRIVATE Source)
@@ -50,10 +53,10 @@ function(sg_plugin target product code category bundle)
         PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
 endfunction()
 
-sg_plugin(StainedGlass "Stained Glass" Stgl Synth com.randymcfarland.stainedglass)
+sg_plugin(StainedGlass "Stained Glass" "Synths" Stgl Synth com.randymcfarland.stainedglass)
 target_sources(StainedGlass PRIVATE Source/Synth/SynthProcessor.cpp Source/Synth/SynthEditor.cpp)
 
-sg_plugin(MarbleDrums "Marble Drums" Mrbl Drum com.randymcfarland.marbledrums)
+sg_plugin(MarbleDrums "Marble Drums" "Drums" Mrbl Drum com.randymcfarland.marbledrums)
 target_sources(MarbleDrums PRIVATE Source/Drums/DrumsProcessor.cpp Source/Drums/DrumsEditor.cpp)
 
 # Offline render test: plays every sound, checks for silence, clipping and NaNs, and writes WAV demos.

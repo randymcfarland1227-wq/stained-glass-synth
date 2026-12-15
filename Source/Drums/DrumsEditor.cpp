@@ -82,7 +82,7 @@ void MarbleDrumsEditor::timerCallback()
 
 void MarbleDrumsEditor::paint (juce::Graphics& g)
 {
-    ui::paintBackground (g, getLocalBounds(), "MARBLE", "drums, warm and cold");
+    ui::paintBackground (g, getLocalBounds(), "DRUMS", "warm and cold, made for future bass");
     g.setColour (ui::colours::dim);
     g.setFont (juce::Font (juce::FontOptions (12.0f)));
     g.drawText ("Kit", getWidth() - 380, 18, 50, 24, juce::Justification::centredRight);

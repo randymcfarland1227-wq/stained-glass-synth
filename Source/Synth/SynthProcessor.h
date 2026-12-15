@@ -5,6 +5,7 @@
 #include "Common/DSP.h"
 #include <array>
 #include <vector>
+#include <atomic>
 
 namespace sg
 {
@@ -27,7 +28,17 @@ struct SynthParams
     float aA = 0.005f, aD = 0.3f, aS = 0.8f, aR = 0.3f;
     float fA = 0.005f, fD = 0.3f, fS = 0.0f, fR = 0.3f;
     float lfoToCutoff = 0.0f, lfoToVolume = 0.0f, lfoToPitch = 0.0f;
+    // v2 character controls
+    float pitchEnvAmt = 0.0f, pitchEnvTime = 0.08f;   // semitones, seconds
+    float fmAmount = 0.0f, lfoToFm = 0.0f;
 };
+
+// Factory sound list with the type each one belongs to.
+struct PresetInfo
+{
+    juce::String name, category, description;
+};
+const juce::StringArray& presetCategories();
 
 class SynthVoice
 {
@@ -43,6 +54,7 @@ public:
     // lfo holds per-sample LFO values in [-1, 1]
     void render (float* L, float* R, int numSamples, const SynthParams& p,
                  const float* lfo, float bendSemis, float modWheel);
+    void setVowel (float fc, float reso, float sr);
 
     int note = -1;
     uint64_t age = 0;
@@ -57,15 +69,16 @@ private:
     float currentNote = 60.0f, targetNote = 60.0f;
     std::array<Osc, kMaxUnison> oscA, oscB;
     Osc sub;
-    SVF filterL, filterR;
+    SVF filterL, filterR, formL, formR;   // formL/R: second formant for the talking filter
     Envelope amp, fenv;
+    float pitchEnv = 0.0f;
     Noise noise;
     // per-sub-block cached unison data
     std::array<float, kMaxUnison> dtA {}, dtB {}, gLA {}, gRA {}, gLB {}, gRB {};
     float dtSub = 0.0f;
 };
 
-class StainedGlassProcessor : public juce::AudioProcessor
+class StainedGlassProcessor : public juce::AudioProcessor, private juce::AsyncUpdater
 {
 public:
     StainedGlassProcessor();
@@ -80,7 +93,7 @@ public:
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
 
-    const juce::String getName() const override { return "Stained Glass"; }
+    const juce::String getName() const override { return "Synths"; }
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
@@ -91,6 +104,7 @@ public:
     void setCurrentProgram (int index) override;
     const juce::String getProgramName (int index) override;
     void changeProgramName (int, const juce::String&) override {}
+    static const std::vector<PresetInfo>& presetInfo();
 
     void getStateInformation (juce::MemoryBlock& destData) override;
     void setStateInformation (const void* data, int sizeInBytes) override;
@@ -102,6 +116,7 @@ public:
     std::function<void()> onProgramChanged; // UI hook (message thread)
 
 private:
+    void handleAsyncUpdate() override;
     void readParams();
     void handleMidi (const juce::MidiMessage& m);
     void noteOn (int note, float vel);
@@ -120,6 +135,10 @@ private:
     bool sustainPedal = false;
     float bendSemis = 0.0f, modWheel = 0.0f;
     int currentProgram = 0;
+    std::atomic<int> pendingProgram { -1 };   // MIDI program change, applied on the message thread
+    double lofiPhase1 = 0.0, lofiPhase2 = 0.0;
+    float lofiWobble = 0.0f, lofiSemis = 0.0f;
+    float lastLfoPhase = 0.0f, randomStep = 0.0f;
 
     double sr = 48000.0;
     Clock clock;
@@ -131,6 +150,9 @@ private:
 
     // effects
     float drive = 0.0f, tilt = 0.0f, lastTilt = 999.0f;
+    int driveType = 0;
+    int crushCount = 0;
+    float crushL = 0.0f, crushR = 0.0f, tapeL = 0.0f, tapeR = 0.0f;
     juce::dsp::ProcessorDuplicator<juce::dsp::IIR::Filter<float>, juce::dsp::IIR::Coefficients<float>> lowShelf, highShelf;
     juce::dsp::Chorus<float> chorus;
     float chorusMix = 0.0f;

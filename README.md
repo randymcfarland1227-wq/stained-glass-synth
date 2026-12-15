@@ -1,15 +1,17 @@
-# Stained Glass Suite
+# Synths and Drums
 
 Two instrument plugins for Ableton (VST3 + Audio Unit, Apple Silicon and Intel), made for future bass:
 
-- **Stained Glass**: two supersaw "glass layers" (up to 9 voices each), sub, noise, filter with its own envelope, tempo-synced wobble, drive, warm/icy tilt, chorus, tempo-synced ping-pong echo, reverb and a built-in sidechain pump. 10 factory sounds.
-- **Marble Drums**: a fully synthesized drum kit (no samples) on Ableton Drum Rack notes, with room reverb and glue. 4 kits.
+- **Synths** (bundle "Stained Glass"): two supersaw oscillators (up to 9 voices each), FM growl, sub, noise, filter with low/band/high pass, notch and a talking vowel mode, pitch drop envelope, tempo-synced wobble, four drive styles, tape wobble, warm/icy tilt, chorus, tempo-synced ping-pong echo, reverb and a built-in sidechain pump. 27 factory sounds grouped by type, a Simple view, hover help and a sound browser beside the keyboard.
+- **Drums** (bundle "Marble Drums"): a fully synthesized drum kit (no samples) on Ableton Drum Rack notes, with room reverb and glue. 4 kits.
+
+Bundle file names and plugin codes are unchanged from v1 so updates install over v1 and saved projects still load.
 
 See [INSTALL.md](INSTALL.md) for installing and using them.
 
 ## Building
 
-The **Build Mac plugins** GitHub Action builds universal binaries, runs a sound test, validates with Apple's `auval` and Tracktion's `pluginval`, and uploads `Stained-Glass-Suite-mac.zip` (with an installer `.pkg`).
+The **Build Mac plugins** GitHub Action builds universal binaries, runs a sound test, validates with Apple's `auval` and Tracktion's `pluginval`, and uploads `Synths-and-Drums-mac.zip` (with an installer `.pkg`).
 
 Locally: `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build`
 

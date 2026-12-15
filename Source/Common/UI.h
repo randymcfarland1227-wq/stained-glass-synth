@@ -4,6 +4,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <memory>
 #include <vector>
+#include <functional>
 
 namespace sg::ui
 {
@@ -91,12 +92,16 @@ public:
     juce::Font getPopupMenuFont() override { return juce::Font (juce::FontOptions (14.0f)); }
 };
 
+using HoverFn = std::function<void (const juce::String& name, const juce::String& help)>;
+
 // One control: knob, dropdown or switch, chosen from the parameter's type.
 class ParamControl : public juce::Component
 {
 public:
     ParamControl (juce::AudioProcessorValueTreeState& state, const juce::String& paramID,
-                  const juce::String& labelText, juce::Colour accent, const juce::String& tip)
+                  const juce::String& labelText, juce::Colour accent, const juce::String& tip,
+                  HoverFn hover = {})
+        : name (labelText), help (tip), onHover (std::move (hover))
     {
         label.setText (labelText, juce::dontSendNotification);
         label.setJustificationType (juce::Justification::centred);
@@ -116,7 +121,7 @@ public:
         }
         else if (dynamic_cast<juce::AudioParameterBool*> (param) != nullptr)
         {
-            toggle = std::make_unique<juce::ToggleButton> ("On");
+            toggle = std::make_unique<juce::ToggleButton> ("");
             toggle->setTooltip (tip);
             addAndMakeVisible (*toggle);
             buttonAttach = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (state, paramID, *toggle);
@@ -135,6 +140,14 @@ public:
             sliderAttach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (state, paramID, *slider);
             slider->setDoubleClickReturnValue (true, (double) param->convertFrom0to1 (param->getDefaultValue()));
         }
+        addMouseListener (this, true);   // hovering anywhere on the control shows its help
+    }
+
+    bool isDropdown() const { return combo != nullptr; }
+
+    void mouseEnter (const juce::MouseEvent&) override
+    {
+        if (onHover) onHover (name, help);
     }
 
     void resized() override
@@ -143,10 +156,12 @@ public:
         label.setBounds (b.removeFromTop (18));
         if (slider) slider->setBounds (b);
         if (combo)  combo->setBounds (b.withSizeKeepingCentre (std::min (b.getWidth() - 6, 120), 24));
-        if (toggle) toggle->setBounds (b.withSizeKeepingCentre (std::min (b.getWidth() - 6, 64), 24));
+        if (toggle) toggle->setBounds (b.withSizeKeepingCentre (28, 24));
     }
 
 private:
+    juce::String name, help;
+    HoverFn onHover;
     juce::Label label;
     std::unique_ptr<juce::Slider> slider;
     std::unique_ptr<juce::ComboBox> combo;
@@ -166,9 +181,11 @@ public:
     void add (juce::AudioProcessorValueTreeState& state, const juce::String& id,
               const juce::String& labelText, const juce::String& tip = {})
     {
-        controls.push_back (std::make_unique<ParamControl> (state, id, labelText, accent, tip));
+        controls.push_back (std::make_unique<ParamControl> (state, id, labelText, accent, tip, hover));
         addAndMakeVisible (*controls.back());
     }
+
+    HoverFn hover;   // set before add() to feed the help line
 
     juce::Rectangle<int> headerArea() const { return getLocalBounds().removeFromTop (26); }
 
@@ -199,6 +216,20 @@ public:
             cols = (n + rows - 1) / rows;
         }
         const int rows = (n + cols - 1) / cols;
+        if (rows == 1)
+        {
+            // one row: dropdowns get extra room so their text is readable
+            float total = 0.0f;
+            for (auto& c : controls) total += c->isDropdown() ? 1.8f : 1.0f;
+            float x = (float) area.getX();
+            for (auto& c : controls)
+            {
+                const float w = (float) area.getWidth() * (c->isDropdown() ? 1.8f : 1.0f) / total;
+                c->setBounds ((int) x, area.getY(), (int) w, area.getHeight());
+                x += w;
+            }
+            return;
+        }
         const int cw = area.getWidth() / cols;
         const int ch = area.getHeight() / rows;
         for (int i = 0; i < n; ++i)

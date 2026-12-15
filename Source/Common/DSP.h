@@ -40,7 +40,21 @@ struct Osc
 {
     float phase = 0.0f;
 
-    inline float next (Wave w, float dt)
+    inline float next (Wave w, float dt) { return nextPM (w, dt, 0.0f); }
+
+    // pm is a phase offset in cycles (used for FM growl). The band-limiting is approximate
+    // while pm moves fast, which is part of the gritty character.
+    inline float nextPM (Wave w, float dt, float pm)
+    {
+        float t = phase;
+        if (pm != 0.0f) { t += pm; t -= std::floor (t); }
+        const float out = shape (w, t, dt);
+        phase += dt;
+        if (phase >= 1.0f) phase -= 1.0f;
+        return out;
+    }
+
+    static inline float shape (Wave w, float phase, float dt)
     {
         float out = 0.0f;
         switch (w)
@@ -63,8 +77,6 @@ struct Osc
                 out = std::sin (kTwoPi * phase);
                 break;
         }
-        phase += dt;
-        if (phase >= 1.0f) phase -= 1.0f;
         return out;
     }
 };
@@ -86,7 +98,7 @@ struct SVF
         a3 = g * a2;
     }
 
-    // mode 0 = low pass, 1 = band pass, 2 = high pass
+    // mode 0 = low pass, 1 = band pass, 2 = high pass, 3 = notch
     inline float process (float v0, int mode)
     {
         const float v3 = v0 - ic2;
@@ -96,6 +108,7 @@ struct SVF
         ic2 = 2.0f * v2 - ic2;
         if (mode == 0) return v2;
         if (mode == 1) return v1 * k;
+        if (mode == 3) return v0 - k * v1;
         return v0 - k * v1 - v2;
     }
 };

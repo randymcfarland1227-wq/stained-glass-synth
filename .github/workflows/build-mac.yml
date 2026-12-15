@@ -30,7 +30,7 @@ jobs:
       - name: Sign for local use (ad-hoc) and stage
         run: |
           set -e
-          OUT="$RUNNER_TEMP/Stained Glass Suite"
+          OUT="$RUNNER_TEMP/Synths and Drums"
           mkdir -p "$OUT/VST3" "$OUT/Audio Units" "$OUT/Standalone Apps"
           for P in StainedGlass MarbleDrums; do
             A="build/${P}_artefacts/Release"
@@ -76,17 +76,17 @@ jobs:
           for i in $(seq 0 $((N-1))); do plutil -replace "$i.BundleIsRelocatable" -bool NO comp.plist; done
           plutil -p comp.plist
           pkgbuild --root "$ROOT" --component-plist comp.plist --identifier com.randymcfarland.stainedglass.suite \
-                   --version 1.0.0 --install-location / "$OUT/Install Stained Glass Suite.pkg"
+                   --version 2.0.0 --install-location / "$OUT/Install Synths and Drums.pkg"
 
       - name: Zip
         run: |
           cd "$RUNNER_TEMP"
-          ditto -c -k --sequesterRsrc --keepParent "Stained Glass Suite" Stained-Glass-Suite-mac.zip
+          ditto -c -k --sequesterRsrc --keepParent "Synths and Drums" Synths-and-Drums-mac.zip
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Stained-Glass-Suite-mac
-          path: ${{ runner.temp }}/Stained-Glass-Suite-mac.zip
+          name: Synths-and-Drums-mac
+          path: ${{ runner.temp }}/Synths-and-Drums-mac.zip
           retention-days: 90
 
       - uses: actions/upload-artifact@v4
@@ -100,7 +100,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.0.${{ github.run_number }}"
-          gh release create "$TAG" "$RUNNER_TEMP/Stained-Glass-Suite-mac.zip" \
+          TAG="v2.0.${{ github.run_number }}"
+          gh release create "$TAG" "$RUNNER_TEMP/Synths-and-Drums-mac.zip" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
-            --title "Stained Glass Suite $TAG" --notes-file INSTALL.md
+            --title "Synths and Drums $TAG" --notes-file INSTALL.md
