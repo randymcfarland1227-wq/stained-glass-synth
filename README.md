@@ -3,7 +3,7 @@
 Two instrument plugins for Ableton (VST3 + Audio Unit, Apple Silicon and Intel), made for future bass:
 
 - **Synths** (bundle "Stained Glass"): two supersaw oscillators (up to 9 voices each), FM growl, sub, noise, filter with low/band/high pass, notch and a talking vowel mode, pitch drop envelope, tempo-synced wobble, four drive styles, tape wobble, warm/icy tilt, chorus, tempo-synced ping-pong echo, reverb and a built-in sidechain pump. 27 factory sounds grouped by type, a Simple view, hover help and a sound browser beside the keyboard.
-- **Drums** (bundle "Marble Drums"): a fully synthesized drum kit (no samples) on Ableton Drum Rack notes, with room reverb and glue. 4 kits.
+- **Drums** (bundle "Marble Drums"): a fully synthesized drum machine (no samples) on Ableton Drum Rack notes: 13 pads, 53 drum sounds, 14 kits (future bass, UK house, EDM, acoustic and more), a preview groove, room reverb and glue.
 
 Bundle file names and plugin codes are unchanged from v1 so updates install over v1 and saved projects still load.
 

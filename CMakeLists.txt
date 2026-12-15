@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(StainedGlassSuite VERSION 2.0.0)
+project(StainedGlassSuite VERSION 3.0.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -57,7 +57,7 @@ sg_plugin(StainedGlass "Stained Glass" "Synths" Stgl Synth com.randymcfarland.st
 target_sources(StainedGlass PRIVATE Source/Synth/SynthProcessor.cpp Source/Synth/SynthEditor.cpp)
 
 sg_plugin(MarbleDrums "Marble Drums" "Drums" Mrbl Drum com.randymcfarland.marbledrums)
-target_sources(MarbleDrums PRIVATE Source/Drums/DrumsProcessor.cpp Source/Drums/DrumsEditor.cpp)
+target_sources(MarbleDrums PRIVATE Source/Drums/DrumsProcessor.cpp Source/Drums/DrumModels.cpp Source/Drums/DrumsEditor.cpp)
 
 # Offline render test: plays every sound, checks for silence, clipping and NaNs, and writes WAV demos.
 option(SG_BUILD_TESTS "Build the offline render test" ON)
@@ -65,7 +65,7 @@ if(SG_BUILD_TESTS)
     juce_add_console_app(RenderTest PRODUCT_NAME "RenderTest")
     target_sources(RenderTest PRIVATE tests/RenderTest.cpp
         Source/Synth/SynthProcessor.cpp Source/Synth/SynthEditor.cpp
-        Source/Drums/DrumsProcessor.cpp Source/Drums/DrumsEditor.cpp)
+        Source/Drums/DrumsProcessor.cpp Source/Drums/DrumModels.cpp Source/Drums/DrumsEditor.cpp)
     target_include_directories(RenderTest PRIVATE Source)
     target_compile_definitions(RenderTest PRIVATE SG_NO_PLUGIN_ENTRY=1 ${SG_COMMON_DEFS})
     target_link_libraries(RenderTest PRIVATE juce::juce_audio_utils juce::juce_dsp juce::juce_audio_formats

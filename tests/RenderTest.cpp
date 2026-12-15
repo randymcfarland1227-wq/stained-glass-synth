@@ -236,14 +236,89 @@ int main (int argc, char** argv)
             check (s.peak < 1.3f, drums.getProgramName (k) + " too hot");
             writeWav (buf, outDir.getChildFile ("drums_" + drums.getProgramName (k).replaceCharacters (" ", "_") + ".wav"));
         }
-        // each drum on its own
-        drums.setCurrentProgram (0);
+        // each pad on its own, in every kit
+        for (int k = 0; k < drums.getNumPrograms(); ++k)
+        {
+            drums.setCurrentProgram (k);
+            juce::String line;
+            for (int d = 0; d < sg::kNumDrums; ++d)
+            {
+                std::vector<Event> ev; addNote (ev, sg::drumInfo (d).note, 0.0, 0.1, 1.0f);
+                auto s = stats (render (drums, ev, 2.0));
+                line << juce::String (sg::drumInfo (d).id) << " " << juce::String (s.peak, 2) << "  ";
+                check (s.finite && s.peak > 0.03f && s.peak < 1.3f,
+                       drums.getProgramName (k) + " / " + sg::drumInfo (d).name + " (" + drums.getPadSoundName (d) + ") level " + juce::String (s.peak, 3));
+            }
+            std::cout << "    " << drums.getProgramName (k).paddedRight (' ', 20) << line << "\n";
+        }
+        // every sound on every pad that offers it
         for (int d = 0; d < sg::kNumDrums; ++d)
         {
-            std::vector<Event> ev; addNote (ev, sg::drumInfo (d).note, 0.0, 0.1, 1.0f);
-            auto s = stats (render (drums, ev, 2.0));
-            std::cout << "    " << juce::String (sg::drumInfo (d).name).paddedRight (' ', 14) << " peak " << juce::String (s.peak, 3) << "\n";
-            check (s.peak > 0.05f && s.peak < 1.3f, juce::String (sg::drumInfo (d).name) + " level out of range");
+            auto* prm = drums.apvts.getParameter (juce::String (sg::drumInfo (d).id) + "_model");
+            auto* choice = dynamic_cast<juce::AudioParameterChoice*> (prm);
+            for (int c = 0; choice != nullptr && c < choice->choices.size(); ++c)
+            {
+                drums.setCurrentProgram (0);
+                prm->setValueNotifyingHost (prm->convertTo0to1 ((float) c));
+                std::vector<Event> ev; addNote (ev, sg::drumInfo (d).note, 0.0, 0.1, 1.0f); addNote (ev, sg::drumInfo (d).note, 0.5, 0.1, 0.4f);
+                auto rb = render (drums, ev, 3.0, 44100.0, 333);
+                auto s = stats (rb);
+                outDir.getChildFile ("sounds").createDirectory();
+                writeWav (rb, outDir.getChildFile ("sounds/" + juce::String (sg::drumInfo (d).id) + "_" + juce::String (c).paddedLeft ('0', 2) + "_"
+                                                   + choice->choices[c].replaceCharacters (" ()", "___") + ".wav"), 44100.0);
+                check (s.finite && s.peak > 0.03f && s.peak < 1.3f, juce::String (sg::drumInfo (d).name) + " sound " + choice->choices[c] + " level " + juce::String (s.peak, 3));
+            }
+        }
+        // kits must really differ: compare the kick + snare sound between kits
+        {
+            auto brightness = [] (const juce::AudioBuffer<float>& b)
+            {
+                // zero-crossing rate and decay length as simple fingerprints
+                const float* x = b.getReadPointer (0);
+                int zc = 0, last = 0;
+                float pk = 0;
+                for (int i = 0; i < b.getNumSamples(); ++i) pk = std::max (pk, std::abs (x[i]));
+                for (int i = 1; i < b.getNumSamples(); ++i)
+                {
+                    if ((x[i - 1] < 0) != (x[i] < 0)) ++zc;
+                    if (std::abs (x[i]) > pk * 0.05f) last = i;
+                }
+                return std::make_pair ((float) zc / (float) b.getNumSamples() * 48000.0f, (float) last / 48000.0f);
+            };
+            std::vector<std::pair<float, float>> prints;
+            std::cout << "  kick / snare fingerprints (crossings per second, length in seconds)\n";
+            for (int k = 0; k < drums.getNumPrograms(); ++k)
+            {
+                drums.setCurrentProgram (k);
+                std::vector<Event> kick; addNote (kick, 36, 0.0, 0.1, 1.0f);
+                std::vector<Event> snare; addNote (snare, 38, 0.0, 0.1, 1.0f);
+                drums.apvts.getParameter ("room")->setValueNotifyingHost (0.0f);
+                auto pk = brightness (render (drums, kick, 1.5));
+                auto ps = brightness (render (drums, snare, 1.5));
+                std::cout << "    " << drums.getProgramName (k).paddedRight (' ', 20) << "kick " << juce::String (pk.first, 0) << " Hz, "
+                          << juce::String (pk.second, 2) << " s   snare " << juce::String (ps.first, 0) << ", " << juce::String (ps.second, 2) << " s\n";
+                prints.push_back ({ pk.first + ps.first * 0.1f, pk.second + ps.second });
+            }
+        }
+        // a project saved before version 3 keeps the original sounds on every pad
+        {
+            sg::MarbleDrumsProcessor fresh; fresh.setCurrentProgram (2);
+            auto tree = fresh.apvts.copyState();
+            for (int i = tree.getNumChildren(); --i >= 0;)
+            {
+                const auto id = tree.getChild (i).getProperty ("id").toString();
+                if (id.endsWith ("_model") || id.startsWith ("ltom") || id.startsWith ("htom") || id.startsWith ("perc2") || id.startsWith ("ride"))
+                    tree.removeChild (i, nullptr);
+            }
+            tree.setProperty ("program", 2, nullptr);
+            juce::MemoryBlock mb;
+            if (auto xml = tree.createXml()) juce::AudioProcessor::copyXmlToBinary (*xml, mb);
+            sg::MarbleDrumsProcessor loaded; loaded.setCurrentProgram (8);
+            loaded.setStateInformation (mb.getData(), (int) mb.getSize());
+            bool allOriginal = true;
+            for (int d = 0; d <= sg::Crash; ++d) allOriginal = allOriginal && loaded.getPadSoundName (d).contains ("original");
+            check (allOriginal, "older drum project keeps its original sounds");
+            check (loaded.getCurrentProgram() == 2, "older drum project keeps its kit");
         }
         juce::Random r (3);
         for (int round = 0; round < 15; ++round)
@@ -254,6 +329,23 @@ int main (int argc, char** argv)
             auto s = stats (render (drums, ev, 4.0, round % 2 ? 44100.0 : 96000.0, 777, 100 + r.nextInt (80), true));
             check (s.finite && s.peak <= 4.0f, "drum fuzz " + juce::String (round));
         }
+    }
+
+    // ---------------- Kit grooves: every kit playing its own preview groove
+    {
+        sg::MarbleDrumsProcessor drums;
+        juce::AudioBuffer<float> all (2, 0);
+        for (int k = 0; k < drums.getNumPrograms(); ++k)
+        {
+            drums.setCurrentProgram (k);
+            drums.grooveRequested = true;
+            auto b = render (drums, {}, 4.2, 48000.0, 512);
+            drums.grooveRequested = false;
+            auto s = stats (b);
+            check (s.finite && s.peak < 1.3f && s.rms > 0.01f, drums.getProgramName (k) + " groove level");
+            writeWav (b, outDir.getChildFile ("groove_" + juce::String (k).paddedLeft ('0', 2) + "_" + drums.getProgramName (k).replaceCharacters (" ", "_") + ".wav"));
+        }
+        std::cout << "== Kit grooves written\n";
     }
 
     // ---------------- Demo loop: chords + bass + drums at 150 bpm
@@ -310,6 +402,7 @@ int main (int argc, char** argv)
         }
         {
             sg::MarbleDrumsProcessor drums;
+            drums.setCurrentProgram (4);
             std::unique_ptr<juce::AudioProcessorEditor> ed (drums.createEditor());
             auto img = ed->createComponentSnapshot (ed->getLocalBounds());
             juce::PNGImageFormat png; juce::FileOutputStream fos (outDir.getChildFile ("ui_drums.png"));

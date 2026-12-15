@@ -17,6 +17,8 @@ private:
     MarbleDrumsProcessor& proc;
     int drum;
     juce::TextButton play { "Play" };
+    juce::ComboBox sound;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> soundAttach;
     float flashLevel = 0.0f;
     juce::Colour colour;
 };
@@ -31,12 +33,17 @@ public:
 
 private:
     void timerCallback() override;
+    void stepKit (int delta);
+    void showKit (int index);
 
     MarbleDrumsProcessor& proc;
     ui::GlassLookAndFeel lnf;
     juce::TooltipWindow tooltips { this, 600 };
     juce::ComboBox kitBox;
+    juce::TextButton prevKit { "<" }, nextKit { ">" }, groove { "Play groove" };
+    juce::Label kitInfo;
     std::vector<std::unique_ptr<DrumPad>> pads;
+    std::vector<int> padOrder; // pads sorted by note, for layout
     ui::Section master { "Kit Master", ui::colours::violet, 2 };
     int shownProgram = -1;
 

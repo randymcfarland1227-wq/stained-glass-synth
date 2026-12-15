@@ -186,6 +186,7 @@ public:
     }
 
     HoverFn hover;   // set before add() to feed the help line
+    int topReserve = 0; // extra space kept free under the title for a subclass's own controls
 
     juce::Rectangle<int> headerArea() const { return getLocalBounds().removeFromTop (26); }
 
@@ -207,7 +208,7 @@ public:
     {
         if (controls.empty()) return;
         auto area = getLocalBounds().reduced (8, 4);
-        area.removeFromTop (24);
+        area.removeFromTop (24 + topReserve);
         const int n = (int) controls.size();
         int cols = columns;
         if (cols <= 0)
