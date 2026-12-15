@@ -1,0 +1,92 @@
+name: Build Mac plugins
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  mac:
+    runs-on: macos-14
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure (universal: Apple Silicon + Intel, macOS 11+)
+        run: >
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+          -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+
+      - name: Build
+        run: cmake --build build --config Release -j 4 --target StainedGlass_All MarbleDrums_All RenderTest
+
+      - name: Sound test (renders every preset and kit, checks levels and NaNs)
+        run: ./build/RenderTest_artefacts/Release/RenderTest "$RUNNER_TEMP/renders"
+
+      - name: Sign for local use (ad-hoc) and stage
+        run: |
+          set -e
+          OUT="$RUNNER_TEMP/Stained Glass Suite"
+          mkdir -p "$OUT/VST3" "$OUT/Audio Units" "$OUT/Standalone Apps"
+          for P in StainedGlass MarbleDrums; do
+            A="build/${P}_artefacts/Release"
+            cp -R "$A/VST3/"*.vst3 "$OUT/VST3/"
+            cp -R "$A/AU/"*.component "$OUT/Audio Units/"
+            cp -R "$A/Standalone/"*.app "$OUT/Standalone Apps/"
+          done
+          find "$OUT" -maxdepth 2 \( -name "*.vst3" -o -name "*.component" -o -name "*.app" \) -exec codesign --force --deep --sign - {} \;
+          cp INSTALL.md "$OUT/INSTALL.md"
+          lipo -info "$OUT/VST3/Stained Glass.vst3/Contents/MacOS/Stained Glass"
+          echo "OUT=$OUT" >> "$GITHUB_ENV"
+
+      - name: Validate Audio Units with Apple's auval
+        run: |
+          set -e
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R "$OUT/Audio Units/"*.component ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar || true
+          sleep 3
+          auval -v aumu Stgl Rmcf
+          auval -v aumu Mrbl Rmcf
+
+      - name: Validate VST3 with pluginval
+        run: |
+          set -e
+          curl -sSL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_macOS.zip
+          unzip -q pluginval.zip
+          PV=pluginval.app/Contents/MacOS/pluginval
+          "$PV" --strictness-level 7 --validate-in-process --skip-gui-tests --timeout-ms 300000 "$OUT/VST3/Stained Glass.vst3"
+          "$PV" --strictness-level 7 --validate-in-process --skip-gui-tests --timeout-ms 300000 "$OUT/VST3/Marble Drums.vst3"
+
+      - name: Build installer package
+        run: |
+          set -e
+          ROOT="$RUNNER_TEMP/pkgroot"
+          mkdir -p "$ROOT/Library/Audio/Plug-Ins/VST3" "$ROOT/Library/Audio/Plug-Ins/Components" "$ROOT/Applications"
+          cp -R "$OUT/VST3/"*.vst3 "$ROOT/Library/Audio/Plug-Ins/VST3/"
+          cp -R "$OUT/Audio Units/"*.component "$ROOT/Library/Audio/Plug-Ins/Components/"
+          cp -R "$OUT/Standalone Apps/"*.app "$ROOT/Applications/"
+          # Keep bundles where we put them (no "relocation" to older copies elsewhere on the Mac).
+          pkgbuild --analyze --root "$ROOT" comp.plist
+          N=$(grep -c "RootRelativeBundlePath" comp.plist)
+          for i in $(seq 0 $((N-1))); do /usr/libexec/PlistBuddy -c "Set :$i:BundleIsRelocatable false" comp.plist; done
+          pkgbuild --root "$ROOT" --component-plist comp.plist --identifier com.randymcfarland.stainedglass.suite \
+                   --version 1.0.0 --install-location / "$OUT/Install Stained Glass Suite.pkg"
+
+      - name: Zip
+        run: |
+          cd "$RUNNER_TEMP"
+          ditto -c -k --sequesterRsrc --keepParent "Stained Glass Suite" Stained-Glass-Suite-mac.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Stained-Glass-Suite-mac
+          path: ${{ runner.temp }}/Stained-Glass-Suite-mac.zip
+          retention-days: 90
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sound-test-renders
+          path: ${{ runner.temp }}/renders
+          retention-days: 14

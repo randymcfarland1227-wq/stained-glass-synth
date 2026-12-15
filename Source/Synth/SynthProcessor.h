@@ -1,0 +1,147 @@
+#pragma once
+#include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_audio_utils/juce_audio_utils.h>
+#include <juce_dsp/juce_dsp.h>
+#include "Common/DSP.h"
+#include <array>
+#include <vector>
+
+namespace sg
+{
+constexpr int kMaxUnison = 9;
+constexpr int kMaxVoices = 16;
+
+// Per-block snapshot of every parameter the voices need.
+struct SynthParams
+{
+    Wave  waveA = Wave::Saw, waveB = Wave::Saw;
+    int   voicesA = 7, voicesB = 7;
+    float detuneA = 0.4f, detuneB = 0.4f;
+    float transA = 0.0f, transB = 12.0f;      // semitones (octave*12 + semi + fine)
+    float levelA = 0.8f, levelB = 0.5f;
+    float subLevel = 0.0f, noiseLevel = 0.0f, width = 0.8f;
+    float glideSec = 0.0f, velSens = 0.5f;
+    bool  mono = false;
+    int   filterMode = 0;
+    float cutoff = 8000.0f, reso = 0.2f, envAmt = 0.0f, keyTrack = 0.3f;
+    float aA = 0.005f, aD = 0.3f, aS = 0.8f, aR = 0.3f;
+    float fA = 0.005f, fD = 0.3f, fS = 0.0f, fR = 0.3f;
+    float lfoToCutoff = 0.0f, lfoToVolume = 0.0f, lfoToPitch = 0.0f;
+};
+
+class SynthVoice
+{
+public:
+    void prepare (double sr);
+    void start (int note, float velocity, bool legato, const SynthParams& p, Noise& rng);
+    void release();
+    void kill();
+    bool isActive() const { return amp.isActive(); }
+    bool isGateOn() const { return gate; }
+    float getLevel() const { return amp.level; }
+
+    // lfo holds per-sample LFO values in [-1, 1]
+    void render (float* L, float* R, int numSamples, const SynthParams& p,
+                 const float* lfo, float bendSemis, float modWheel);
+
+    int note = -1;
+    uint64_t age = 0;
+    bool sustained = false;
+
+private:
+    void updateUnison (const SynthParams& p, float pitchNote);
+
+    double sampleRate = 48000.0;
+    bool gate = false;
+    float velocity = 1.0f;
+    float currentNote = 60.0f, targetNote = 60.0f;
+    std::array<Osc, kMaxUnison> oscA, oscB;
+    Osc sub;
+    SVF filterL, filterR;
+    Envelope amp, fenv;
+    Noise noise;
+    // per-sub-block cached unison data
+    std::array<float, kMaxUnison> dtA {}, dtB {}, gLA {}, gRA {}, gLB {}, gRB {};
+    float dtSub = 0.0f;
+};
+
+class StainedGlassProcessor : public juce::AudioProcessor
+{
+public:
+    StainedGlassProcessor();
+    ~StainedGlassProcessor() override = default;
+
+    void prepareToPlay (double sampleRate, int samplesPerBlock) override;
+    void releaseResources() override {}
+    bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
+    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    using AudioProcessor::processBlock;
+
+    juce::AudioProcessorEditor* createEditor() override;
+    bool hasEditor() const override { return true; }
+
+    const juce::String getName() const override { return "Stained Glass"; }
+    bool acceptsMidi() const override { return true; }
+    bool producesMidi() const override { return false; }
+    bool isMidiEffect() const override { return false; }
+    double getTailLengthSeconds() const override { return 4.0; }
+
+    int getNumPrograms() override;
+    int getCurrentProgram() override { return currentProgram; }
+    void setCurrentProgram (int index) override;
+    const juce::String getProgramName (int index) override;
+    void changeProgramName (int, const juce::String&) override {}
+
+    void getStateInformation (juce::MemoryBlock& destData) override;
+    void setStateInformation (const void* data, int sizeInBytes) override;
+
+    static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
+
+    juce::AudioProcessorValueTreeState apvts;
+    juce::MidiKeyboardState keyboardState;
+    std::function<void()> onProgramChanged; // UI hook (message thread)
+
+private:
+    void readParams();
+    void handleMidi (const juce::MidiMessage& m);
+    void noteOn (int note, float vel);
+    void noteOff (int note);
+    void allNotesOff (bool hard);
+    void renderVoices (float* L, float* R, int start, int num);
+    void updateClock (int numSamples);
+    void fillLfo (int numSamples);
+    void processEffects (juce::AudioBuffer<float>& buffer, int numSamples);
+
+    SynthParams params;
+    std::array<SynthVoice, kMaxVoices> voices;
+    std::vector<int> heldNotes; // mono note stack
+    Noise rng;
+    uint64_t ageCounter = 0;
+    bool sustainPedal = false;
+    float bendSemis = 0.0f, modWheel = 0.0f;
+    int currentProgram = 0;
+
+    double sr = 48000.0;
+    Clock clock;
+    std::vector<float> lfoBuf, pumpBuf;
+    int lfoShape = 0;
+    float lfoSmooth = 0.0f;
+    double lfoBeats = 0.5;
+    float pumpDepth = 0.0f;
+
+    // effects
+    float drive = 0.0f, tilt = 0.0f, lastTilt = 999.0f;
+    juce::dsp::ProcessorDuplicator<juce::dsp::IIR::Filter<float>, juce::dsp::IIR::Coefficients<float>> lowShelf, highShelf;
+    juce::dsp::Chorus<float> chorus;
+    float chorusMix = 0.0f;
+    juce::AudioBuffer<float> delayBuf;
+    int delayWrite = 0;
+    float delayFeedback = 0.3f, delayMix = 0.0f;
+    double delayBeats = 0.75;
+    juce::dsp::Reverb reverb;
+    float reverbMix = 0.0f;
+    juce::LinearSmoothedValue<float> outGain;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (StainedGlassProcessor)
+};
+} // namespace sg

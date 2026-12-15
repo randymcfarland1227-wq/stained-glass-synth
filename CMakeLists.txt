@@ -1,0 +1,70 @@
+cmake_minimum_required(VERSION 3.22)
+project(StainedGlassSuite VERSION 1.0.0)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+# JUCE: use a local checkout if present, otherwise fetch the pinned release.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/JUCE/CMakeLists.txt")
+    add_subdirectory(JUCE)
+else()
+    include(FetchContent)
+    FetchContent_Declare(JUCE
+        GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
+        GIT_TAG 8.0.10
+        GIT_SHALLOW TRUE)
+    FetchContent_MakeAvailable(JUCE)
+endif()
+
+set(SG_FORMATS VST3 Standalone)
+if(APPLE)
+    list(APPEND SG_FORMATS AU)
+endif()
+
+set(SG_COMMON_DEFS
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+    JUCE_VST3_CAN_REPLACE_VST2=0
+    JUCE_DISPLAY_SPLASH_SCREEN=0)
+
+function(sg_plugin target product code category bundle)
+    juce_add_plugin(${target}
+        COMPANY_NAME "Randy McFarland"
+        BUNDLE_ID ${bundle}
+        IS_SYNTH TRUE
+        NEEDS_MIDI_INPUT TRUE
+        NEEDS_MIDI_OUTPUT FALSE
+        IS_MIDI_EFFECT FALSE
+        EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+        COPY_PLUGIN_AFTER_BUILD FALSE
+        PLUGIN_MANUFACTURER_CODE Rmcf
+        PLUGIN_CODE ${code}
+        FORMATS ${SG_FORMATS}
+        PRODUCT_NAME "${product}"
+        VST3_CATEGORIES Instrument ${category}
+        AU_MAIN_TYPE kAudioUnitType_MusicDevice)
+    target_include_directories(${target} PRIVATE Source)
+    target_compile_definitions(${target} PUBLIC ${SG_COMMON_DEFS})
+    target_link_libraries(${target}
+        PRIVATE juce::juce_audio_utils juce::juce_dsp
+        PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
+endfunction()
+
+sg_plugin(StainedGlass "Stained Glass" Stgl Synth com.randymcfarland.stainedglass)
+target_sources(StainedGlass PRIVATE Source/Synth/SynthProcessor.cpp Source/Synth/SynthEditor.cpp)
+
+sg_plugin(MarbleDrums "Marble Drums" Mrbl Drum com.randymcfarland.marbledrums)
+target_sources(MarbleDrums PRIVATE Source/Drums/DrumsProcessor.cpp Source/Drums/DrumsEditor.cpp)
+
+# Offline render test: plays every sound, checks for silence, clipping and NaNs, and writes WAV demos.
+option(SG_BUILD_TESTS "Build the offline render test" ON)
+if(SG_BUILD_TESTS)
+    juce_add_console_app(RenderTest PRODUCT_NAME "RenderTest")
+    target_sources(RenderTest PRIVATE tests/RenderTest.cpp
+        Source/Synth/SynthProcessor.cpp Source/Synth/SynthEditor.cpp
+        Source/Drums/DrumsProcessor.cpp Source/Drums/DrumsEditor.cpp)
+    target_include_directories(RenderTest PRIVATE Source)
+    target_compile_definitions(RenderTest PRIVATE SG_NO_PLUGIN_ENTRY=1 ${SG_COMMON_DEFS})
+    target_link_libraries(RenderTest PRIVATE juce::juce_audio_utils juce::juce_dsp juce::juce_audio_formats
+        PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+endif()

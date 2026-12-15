@@ -1,0 +1,278 @@
+// Offline render test for Stained Glass and Marble Drums.
+// Plays every preset/kit, checks levels and NaNs, fuzzes parameters, writes WAV demos.
+#include "Synth/SynthProcessor.h"
+#include "Drums/DrumsProcessor.h"
+#include <juce_audio_formats/juce_audio_formats.h>
+#include <iostream>
+#include <map>
+
+namespace
+{
+struct TestPlayHead : juce::AudioPlayHead
+{
+    double bpm = 140.0, ppq = 0.0; bool playing = true;
+    juce::Optional<PositionInfo> getPosition() const override
+    {
+        PositionInfo p; p.setBpm (bpm); p.setPpqPosition (ppq); p.setIsPlaying (playing);
+        p.setTimeSignature (TimeSignature { 4, 4 });
+        return p;
+    }
+};
+
+struct Event { double beat; juce::MidiMessage msg; };
+
+int failures = 0;
+void check (bool ok, const juce::String& what)
+{
+    if (! ok) { ++failures; std::cout << "  FAIL: " << what << "\n"; }
+}
+
+juce::AudioBuffer<float> render (juce::AudioProcessor& proc, std::vector<Event> events, double seconds,
+                                 double sr = 48000.0, int block = 512, double bpm = 140.0, bool randomBlocks = false)
+{
+    TestPlayHead ph; ph.bpm = bpm;
+    proc.setPlayHead (&ph);
+    proc.setRateAndBufferSizeDetails (sr, block);
+    proc.prepareToPlay (sr, block);
+    const int total = (int) (seconds * sr);
+    juce::AudioBuffer<float> out (2, total);
+    out.clear();
+    std::sort (events.begin(), events.end(), [] (auto& a, auto& b) { return a.beat < b.beat; });
+    juce::Random rnd (42);
+    int pos = 0; size_t ev = 0;
+    const double samplesPerBeat = sr * 60.0 / bpm;
+    while (pos < total)
+    {
+        const int n = std::min (total - pos, randomBlocks ? 1 + rnd.nextInt (block) : block);
+        juce::AudioBuffer<float> buf (2, n);
+        juce::MidiBuffer midi;
+        while (ev < events.size() && events[ev].beat * samplesPerBeat < pos + n)
+        {
+            const int off = juce::jlimit (0, n - 1, (int) (events[ev].beat * samplesPerBeat) - pos);
+            midi.addEvent (events[ev].msg, off);
+            ++ev;
+        }
+        ph.ppq = pos / samplesPerBeat;
+        proc.processBlock (buf, midi);
+        for (int c = 0; c < 2; ++c) out.copyFrom (c, pos, buf, c, 0, n);
+        pos += n;
+    }
+    proc.releaseResources();
+    return out;
+}
+
+struct Stats { float peak = 0; float rms = 0; bool finite = true; };
+Stats stats (const juce::AudioBuffer<float>& b, int start = 0, int len = -1)
+{
+    Stats s; double sum = 0; if (len < 0) len = b.getNumSamples() - start;
+    for (int c = 0; c < b.getNumChannels(); ++c)
+        for (int i = start; i < start + len; ++i)
+        {
+            const float v = b.getSample (c, i);
+            if (! std::isfinite (v)) s.finite = false;
+            s.peak = std::max (s.peak, std::abs (v)); sum += (double) v * v;
+        }
+    s.rms = (float) std::sqrt (sum / std::max (1, len * b.getNumChannels()));
+    return s;
+}
+
+void writeWav (const juce::AudioBuffer<float>& b, const juce::File& f, double sr = 48000.0)
+{
+    f.deleteFile();
+    juce::WavAudioFormat fmt;
+    std::unique_ptr<juce::OutputStream> os (f.createOutputStream().release());
+    if (auto* w = fmt.createWriterFor (os.get(), sr, 2, 24, {}, 0))
+    {
+        os.release();
+        std::unique_ptr<juce::AudioFormatWriter> writer (w);
+        writer->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+    }
+}
+
+void addNote (std::vector<Event>& ev, int note, double beat, double len, float vel = 0.8f)
+{
+    ev.push_back ({ beat, juce::MidiMessage::noteOn (1, note, vel) });
+    ev.push_back ({ beat + len, juce::MidiMessage::noteOff (1, note) });
+}
+
+std::vector<Event> chordProgression (int transpose = 0)
+{
+    // Fmaj9 - Em7 - Dm9 - Cmaj7(add9): lush, slightly melancholy
+    const std::vector<std::vector<int>> chords { { 53, 57, 60, 64, 67 }, { 52, 55, 59, 62, 67 }, { 50, 53, 57, 60, 64 }, { 48, 55, 59, 62, 64 } };
+    std::vector<Event> ev;
+    for (int bar = 0; bar < 4; ++bar)
+        for (int hit : { 0, 1, 2, 3 })
+            for (int n : chords[(size_t) bar])
+            {
+                const double b = bar * 4.0 + hit;
+                addNote (ev, n + transpose, b + (hit == 3 ? 0.5 : 0.0), hit == 3 ? 0.4 : 0.85, 0.85f);
+            }
+    return ev;
+}
+} // namespace
+
+int main (int argc, char** argv)
+{
+    juce::ScopedJuceInitialiser_GUI init;
+    const juce::File outDir (argc > 1 ? juce::String (argv[1]) : juce::File::getCurrentWorkingDirectory().getFullPathName());
+    outDir.createDirectory();
+
+    // ---------------- Synth presets
+    std::cout << "== Stained Glass presets\n";
+    std::map<juce::String, juce::AudioBuffer<float>> keep;
+    {
+        sg::StainedGlassProcessor synth;
+        for (int p = 0; p < synth.getNumPrograms(); ++p)
+        {
+            synth.setCurrentProgram (p);
+            const bool mono = synth.apvts.getRawParameterValue ("mono")->load() > 0.5f;
+            std::vector<Event> ev;
+            if (mono)
+            {
+                const int line[] = { 36, 36, 43, 41, 39, 41, 36, 48 };
+                for (int i = 0; i < 8; ++i) addNote (ev, line[i] + (synth.getProgramName (p).contains ("Lead") ? 36 : 0), i * 0.5, 0.55);
+            }
+            else
+                for (int n : { 60, 64, 67, 71 }) addNote (ev, n, 0.0, 4.0);
+            auto buf = render (synth, ev, 6.0);
+            auto s = stats (buf, 0, 48000 * 2);
+            auto tail = stats (buf, buf.getNumSamples() - 4800);
+            std::cout << "  " << synth.getProgramName (p).paddedRight (' ', 22) << " peak " << juce::String (s.peak, 3)
+                      << "  rms " << juce::String (s.rms, 4) << "  end-rms " << juce::String (tail.rms, 5) << "\n";
+            check (s.finite, synth.getProgramName (p) + " produced NaN/inf");
+            check (s.rms > 0.005f, synth.getProgramName (p) + " is too quiet");
+            check (s.peak < 1.2f, synth.getProgramName (p) + " peaks too hot");
+            check (tail.rms < 0.01f, synth.getProgramName (p) + " does not fade out");
+            writeWav (buf, outDir.getChildFile ("synth_" + juce::String (p).paddedLeft ('0', 2) + "_"
+                                                 + synth.getProgramName (p).replaceCharacters (" ()", "___") + ".wav"));
+        }
+
+        // Fuzz: random parameters, notes, odd block sizes, 44.1k
+        std::cout << "== Synth fuzz\n";
+        juce::Random r (7);
+        for (int round = 0; round < 25; ++round)
+        {
+            for (auto* prm : synth.getParameters()) prm->setValue (r.nextFloat());
+            std::vector<Event> ev;
+            for (int k = 0; k < 40; ++k) addNote (ev, 20 + r.nextInt (90), r.nextDouble() * 6, r.nextDouble() * 2, r.nextFloat());
+            ev.push_back ({ 1.0, juce::MidiMessage::pitchWheel (1, r.nextInt (16384)) });
+            ev.push_back ({ 2.0, juce::MidiMessage::controllerEvent (1, 64, 127) });
+            ev.push_back ({ 4.0, juce::MidiMessage::controllerEvent (1, 64, 0) });
+            ev.push_back ({ 3.0, juce::MidiMessage::controllerEvent (1, 1, r.nextInt (128)) });
+            auto buf = render (synth, ev, 4.0, round % 2 ? 44100.0 : 96000.0, 1024, 60 + r.nextInt (120), true);
+            auto s = stats (buf);
+            check (s.finite, "fuzz round " + juce::String (round) + " NaN");
+            check (s.peak <= 4.0f, "fuzz round " + juce::String (round) + " level runaway");
+        }
+        std::cout << "  done\n";
+
+        // State round trip
+        synth.setCurrentProgram (3);
+        juce::MemoryBlock mb; synth.getStateInformation (mb);
+        sg::StainedGlassProcessor other; other.setStateInformation (mb.getData(), (int) mb.getSize());
+        check (other.getCurrentProgram() == 3, "synth state program restore");
+        check (std::abs (other.apvts.getRawParameterValue ("flt_cutoff")->load() - synth.apvts.getRawParameterValue ("flt_cutoff")->load()) < 0.01f, "synth state param restore");
+    }
+
+    // ---------------- Drums
+    std::cout << "== Marble kits\n";
+    std::vector<Event> beat;
+    for (int bar = 0; bar < 2; ++bar)
+    {
+        const double b0 = bar * 4.0;
+        for (double k : { 0.0, 1.5, 2.5 }) addNote (beat, 36, b0 + k, 0.1, 1.0f);
+        for (double s : { 1.0, 3.0 }) { addNote (beat, 38, b0 + s, 0.1, 0.95f); addNote (beat, 40, b0 + s, 0.1, 0.6f); }
+        for (int h = 0; h < 8; ++h) addNote (beat, h == 7 ? 46 : 42, b0 + h * 0.5, 0.1, h % 2 ? 0.55f : 0.8f);
+        addNote (beat, 45, b0 + 2.75, 0.1, 0.7f);
+        addNote (beat, 37, b0 + 3.75, 0.1, 0.6f);
+        addNote (beat, 39, b0 + 3.0, 0.1, 0.7f);
+    }
+    addNote (beat, 49, 0.0, 0.1, 0.8f);
+    {
+        sg::MarbleDrumsProcessor drums;
+        for (int k = 0; k < drums.getNumPrograms(); ++k)
+        {
+            drums.setCurrentProgram (k);
+            auto buf = render (drums, beat, 5.0, 48000.0, 512, 140.0);
+            auto s = stats (buf);
+            std::cout << "  " << drums.getProgramName (k).paddedRight (' ', 22) << " peak " << juce::String (s.peak, 3) << "  rms " << juce::String (s.rms, 4) << "\n";
+            check (s.finite, drums.getProgramName (k) + " NaN");
+            check (s.rms > 0.01f, drums.getProgramName (k) + " too quiet");
+            check (s.peak < 1.3f, drums.getProgramName (k) + " too hot");
+            writeWav (buf, outDir.getChildFile ("drums_" + drums.getProgramName (k).replaceCharacters (" ", "_") + ".wav"));
+        }
+        // each drum on its own
+        drums.setCurrentProgram (0);
+        for (int d = 0; d < sg::kNumDrums; ++d)
+        {
+            std::vector<Event> ev; addNote (ev, sg::drumInfo (d).note, 0.0, 0.1, 1.0f);
+            auto s = stats (render (drums, ev, 2.0));
+            std::cout << "    " << juce::String (sg::drumInfo (d).name).paddedRight (' ', 14) << " peak " << juce::String (s.peak, 3) << "\n";
+            check (s.peak > 0.05f && s.peak < 1.3f, juce::String (sg::drumInfo (d).name) + " level out of range");
+        }
+        juce::Random r (3);
+        for (int round = 0; round < 15; ++round)
+        {
+            for (auto* prm : drums.getParameters()) prm->setValue (r.nextFloat());
+            std::vector<Event> ev;
+            for (int k = 0; k < 60; ++k) addNote (ev, 35 + r.nextInt (16), r.nextDouble() * 6, 0.05, r.nextFloat());
+            auto s = stats (render (drums, ev, 4.0, round % 2 ? 44100.0 : 96000.0, 777, 100 + r.nextInt (80), true));
+            check (s.finite && s.peak <= 4.0f, "drum fuzz " + juce::String (round));
+        }
+    }
+
+    // ---------------- Demo loop: chords + bass + drums at 150 bpm
+    {
+        const double bpm = 150.0, secs = 16 * 60.0 / bpm + 2.0;
+        sg::StainedGlassProcessor chords; chords.setCurrentProgram (0);
+        auto c = render (chords, chordProgression(), secs, 48000.0, 512, bpm);
+        sg::StainedGlassProcessor wob; wob.setCurrentProgram (1);
+        std::vector<Event> wobEv; for (auto& e : chordProgression (12)) if (e.beat >= 8) wobEv.push_back (e);
+        auto w = render (wob, wobEv, secs, 48000.0, 512, bpm);
+        sg::StainedGlassProcessor bass; bass.setCurrentProgram (5);
+        std::vector<Event> bassEv;
+        const int roots[] = { 41, 40, 38, 36 };
+        for (int bar = 0; bar < 4; ++bar) { addNote (bassEv, roots[bar] - 12, bar * 4.0, 2.4); addNote (bassEv, roots[bar] - 12, bar * 4.0 + 2.5, 1.3); }
+        auto bs = render (bass, bassEv, secs, 48000.0, 512, bpm);
+        sg::MarbleDrumsProcessor drums; drums.setCurrentProgram (3);
+        std::vector<Event> dEv;
+        for (int bar = 0; bar < 4; ++bar)
+            for (auto& e : beat) if (e.beat < 4.0) dEv.push_back ({ e.beat + bar * 4.0, e.msg });
+        auto d = render (drums, dEv, secs, 48000.0, 512, bpm);
+        juce::AudioBuffer<float> mix (2, c.getNumSamples()); mix.clear();
+        for (int ch = 0; ch < 2; ++ch)
+        {
+            mix.addFrom (ch, 0, c, ch, 0, c.getNumSamples(), 0.8f);
+            mix.addFrom (ch, 0, w, ch, 0, w.getNumSamples(), 0.5f);
+            mix.addFrom (ch, 0, bs, ch, 0, bs.getNumSamples(), 0.9f);
+            mix.addFrom (ch, 0, d, ch, 0, d.getNumSamples(), 0.9f);
+        }
+        const float pk = mix.getMagnitude (0, mix.getNumSamples());
+        if (pk > 0.89f) mix.applyGain (0.89f / pk);
+        writeWav (mix, outDir.getChildFile ("demo_future_bass_loop.wav"));
+        std::cout << "== Demo loop written (peak before trim " << pk << ")\n";
+    }
+
+    // ---------------- Editor snapshots (layout check)
+    if (argc > 2 && juce::String (argv[2]) == "--snapshots")
+    {
+        {
+            sg::StainedGlassProcessor synth;
+            std::unique_ptr<juce::AudioProcessorEditor> ed (synth.createEditor());
+            auto img = ed->createComponentSnapshot (ed->getLocalBounds());
+            juce::PNGImageFormat png; juce::FileOutputStream fos (outDir.getChildFile ("ui_stained_glass.png"));
+            fos.setPosition (0); fos.truncate(); png.writeImageToStream (img, fos);
+        }
+        {
+            sg::MarbleDrumsProcessor drums;
+            std::unique_ptr<juce::AudioProcessorEditor> ed (drums.createEditor());
+            auto img = ed->createComponentSnapshot (ed->getLocalBounds());
+            juce::PNGImageFormat png; juce::FileOutputStream fos (outDir.getChildFile ("ui_marble.png"));
+            fos.setPosition (0); fos.truncate(); png.writeImageToStream (img, fos);
+        }
+        std::cout << "== UI snapshots written\n";
+    }
+
+    std::cout << (failures == 0 ? "ALL CHECKS PASSED\n" : "CHECKS FAILED: " + std::to_string (failures) + "\n");
+    return failures == 0 ? 0 : 1;
+}
