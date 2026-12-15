@@ -5,6 +5,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   mac:
     runs-on: macos-latest
@@ -91,3 +94,13 @@ jobs:
           name: sound-test-renders
           path: ${{ runner.temp }}/renders
           retention-days: 14
+
+      - name: Publish the download to this repo's Releases page (private, like the repo)
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v1.0.${{ github.run_number }}"
+          gh release create "$TAG" "$RUNNER_TEMP/Stained-Glass-Suite-mac.zip" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --title "Stained Glass Suite $TAG" --notes-file INSTALL.md
