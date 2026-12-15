@@ -35,15 +35,15 @@ const std::vector<Preset>& presets()
 {
     static const std::vector<Preset> list {
         // ---------------------------------------------------------------- Bass
-        { "Velvet Sub Bass", "Bass", "Pure, round sub bass. Sits under everything without getting in the way.", {
-            { "mono", 1 }, { "glide", 0.06f }, { "vel_sens", 0.2f },
+        { "Velvet Sub Bass", "Bass", "Pure, round sub bass with a touch of warmth so it shows on small speakers. Notes flow into each other.", {
+            { "mono", 1 }, { "glide", 0.05f }, { "vel_sens", 0.08f },
             { "oscA_wave", 3 }, { "oscA_voices", 1 }, { "oscA_level", 0.9f },
             { "oscB_wave", 2 }, { "oscB_voices", 1 }, { "oscB_level", 0.25f },
             { "flt_cutoff", 1200 }, { "flt_reso", 0.0f }, { "flt_key", 0.0f },
             { "amp_attack", 0.003f }, { "amp_decay", 0.3f }, { "amp_sustain", 1.0f }, { "amp_release", 0.12f },
-            { "fx_chorus", 0.0f }, { "fx_space_mix", 0.0f }, { "fx_drive", 0.15f }, { "master_vol", 0 } } },
-        { "Titan Growl", "Bass", "Heavy talking growl in the style of Excision's Don't Look Down drops. Wobble speed sets the rhythm.", {
-            { "mono", 1 }, { "glide", 0.03f }, { "vel_sens", 0.1f },
+            { "fx_chorus", 0.0f }, { "fx_space_mix", 0.0f }, { "fx_drive", 0.25f }, { "master_vol", -0.2f }, { "low_mono", 150 }, { "fx_glue", 0.55f }, { "fx_delay_mix", 0.0f }, { "fx_pump", 0.0f }, { "connect", 0.12f } } },
+        { "Titan Growl", "Bass", "Heavy talking growl in the style of Excision's Don't Look Down drops, with a clean sub held underneath. Wobble speed sets the rhythm.", {
+            { "mono", 1 }, { "glide", 0.03f }, { "vel_sens", 0.12f },
             { "oscA_wave", 0 }, { "oscA_voices", 3 }, { "oscA_detune", 0.15f },
             { "oscB_wave", 3 }, { "oscB_voices", 1 }, { "oscB_oct", 0 }, { "oscB_level", 0.0f },
             { "fm_amount", 0.3f }, { "lfo_fm", 0.35f },
@@ -52,9 +52,9 @@ const std::vector<Preset>& presets()
             { "amp_attack", 0.002f }, { "amp_decay", 0.3f }, { "amp_sustain", 1.0f }, { "amp_release", 0.08f },
             { "lfo_rate", 4 }, { "lfo_shape", 0 }, { "lfo_cutoff", 0.6f },
             { "fx_drive_type", 2 }, { "fx_drive", 0.55f }, { "fx_chorus", 0.0f },
-            { "fx_space_mix", 0.0f }, { "master_vol", -7 } } },
+            { "fx_space_mix", 0.0f }, { "master_vol", -0.1f }, { "low_mono", 150 }, { "fx_glue", 0.55f }, { "fx_delay_mix", 0.0f }, { "fx_pump", 0.0f }, { "connect", 0.08f } } },
         { "Riddim Wobble", "Bass", "Tight, choppy wub bass. Hard and square, made for half-time drops.", {
-            { "mono", 1 }, { "glide", 0.0f }, { "vel_sens", 0.1f },
+            { "mono", 1 }, { "glide", 0.02f }, { "vel_sens", 0.12f },
             { "oscA_wave", 1 }, { "oscA_voices", 1 },
             { "oscB_wave", 0 }, { "oscB_voices", 2 }, { "oscB_detune", 0.1f }, { "oscB_oct", 0 }, { "oscB_level", 0.5f },
             { "fm_amount", 0.12f },
@@ -63,7 +63,7 @@ const std::vector<Preset>& presets()
             { "amp_attack", 0.002f }, { "amp_decay", 0.3f }, { "amp_sustain", 1.0f }, { "amp_release", 0.06f },
             { "lfo_rate", 8 }, { "lfo_shape", 4 }, { "lfo_cutoff", 0.75f },
             { "fx_drive_type", 1 }, { "fx_drive", 0.5f }, { "fx_chorus", 0.0f },
-            { "fx_space_mix", 0.0f }, { "master_vol", -11 } } },
+            { "fx_space_mix", 0.0f }, { "master_vol", -5.6f }, { "low_mono", 150 }, { "fx_glue", 0.55f }, { "fx_delay_mix", 0.0f }, { "fx_pump", 0.0f }, { "connect", 0.06f } } },
         { "Hold On Reese", "Bass", "Wide, rolling melodic-dubstep bass with a slow two-bar sweep.", {
             { "mono", 1 }, { "glide", 0.05f },
             { "oscA_wave", 0 }, { "oscA_voices", 3 }, { "oscA_detune", 0.35f },
@@ -72,9 +72,9 @@ const std::vector<Preset>& presets()
             { "flt_cutoff", 1400 }, { "flt_reso", 0.2f }, { "flt_key", 0.2f },
             { "amp_attack", 0.004f }, { "amp_decay", 0.3f }, { "amp_sustain", 1.0f }, { "amp_release", 0.15f },
             { "lfo_rate", 0 }, { "lfo_shape", 0 }, { "lfo_cutoff", 0.3f },
-            { "fx_drive", 0.35f }, { "fx_chorus", 0.1f }, { "fx_space_mix", 0.05f }, { "master_vol", -12 } } },
+            { "fx_drive", 0.35f }, { "fx_chorus", 0.0f }, { "fx_space_mix", 0.0f }, { "master_vol", -3.2f }, { "vel_sens", 0.12f }, { "low_mono", 150 }, { "fx_glue", 0.55f }, { "fx_delay_mix", 0.0f }, { "fx_pump", 0.0f }, { "connect", 0.1f } } },
         { "Sojourn Buzz Bass", "Bass", "Buzzy, slightly broken bass with a tape wobble, after the opening synth in Joji's Sojourn.", {
-            { "mono", 1 }, { "glide", 0.06f }, { "vel_sens", 0.3f },
+            { "mono", 1 }, { "glide", 0.06f }, { "vel_sens", 0.12f },
             { "oscA_wave", 1 }, { "oscA_voices", 1 },
             { "oscB_wave", 0 }, { "oscB_voices", 2 }, { "oscB_detune", 0.1f }, { "oscB_level", 0.55f },
             { "sub_level", 0.45f }, { "width", 0.3f },
@@ -82,8 +82,8 @@ const std::vector<Preset>& presets()
             { "fenv_attack", 0.002f }, { "fenv_decay", 0.4f }, { "fenv_sustain", 0.3f },
             { "amp_attack", 0.003f }, { "amp_decay", 0.3f }, { "amp_sustain", 1.0f }, { "amp_release", 0.12f },
             { "lofi_wobble", 0.25f },
-            { "fx_drive_type", 1 }, { "fx_drive", 0.6f }, { "fx_tilt", -0.15f }, { "fx_chorus", 0.0f },
-            { "fx_space_size", 0.4f }, { "fx_space_mix", 0.1f }, { "master_vol", -16 } } },
+            { "fx_drive_type", 1 }, { "fx_drive", 0.6f }, { "fx_tilt", -0.1f }, { "fx_chorus", 0.0f },
+            { "fx_space_size", 0.4f }, { "fx_space_mix", 0.0f }, { "master_vol", -8.8f }, { "low_mono", 150 }, { "fx_glue", 0.55f }, { "fx_delay_mix", 0.0f }, { "fx_pump", 0.0f }, { "connect", 0.1f } } },
         { "Marble Growl Bass", "Bass", "Warm, chewy mid-bass with a gentle tone wobble.", {
             { "mono", 1 }, { "glide", 0.04f },
             { "oscA_wave", 0 }, { "oscA_voices", 3 }, { "oscA_detune", 0.2f },
@@ -94,7 +94,7 @@ const std::vector<Preset>& presets()
             { "amp_attack", 0.002f }, { "amp_decay", 0.3f }, { "amp_sustain", 1.0f }, { "amp_release", 0.15f },
             { "lfo_rate", 4 }, { "lfo_shape", 0 }, { "lfo_cutoff", 0.45f },
             { "fx_drive", 0.55f }, { "fx_tilt", -0.2f }, { "fx_chorus", 0.0f },
-            { "fx_space_size", 0.4f }, { "fx_space_mix", 0.08f }, { "master_vol", -14 } } },
+            { "fx_space_size", 0.4f }, { "fx_space_mix", 0.0f }, { "master_vol", -4.2f }, { "vel_sens", 0.12f }, { "low_mono", 150 }, { "fx_glue", 0.55f }, { "fx_delay_mix", 0.0f }, { "fx_pump", 0.0f }, { "connect", 0.1f } } },
 
         // ---------------------------------------------------------------- Lead
         { "Sojourn Lead", "Lead", "Gritty, buzzing mono lead with a wobbly tape feel, after Joji's Sojourn.", {
@@ -108,7 +108,7 @@ const std::vector<Preset>& presets()
             { "lofi_wobble", 0.35f },
             { "fx_drive_type", 1 }, { "fx_drive", 0.5f }, { "fx_chorus", 0.15f },
             { "fx_delay_time", 2 }, { "fx_delay_fb", 0.3f }, { "fx_delay_mix", 0.15f },
-            { "fx_space_size", 0.6f }, { "fx_space_mix", 0.2f }, { "master_vol", -15 } } },
+            { "fx_space_size", 0.6f }, { "fx_space_mix", 0.2f }, { "master_vol", -13.3f }, { "low_cut", 160 }, { "fx_glue", 0.3f } } },
         { "Flume Vox Lead", "Lead", "Vocal-like lead that says \"ow\" on every note, with a small pitch scoop. Flume-style.", {
             { "mono", 1 }, { "glide", 0.05f },
             { "oscA_wave", 0 }, { "oscA_voices", 5 }, { "oscA_detune", 0.2f },
@@ -119,7 +119,7 @@ const std::vector<Preset>& presets()
             { "amp_attack", 0.005f }, { "amp_decay", 0.3f }, { "amp_sustain", 0.9f }, { "amp_release", 0.2f },
             { "fx_drive_type", 3 }, { "fx_drive", 0.2f }, { "fx_chorus", 0.2f },
             { "fx_delay_time", 2 }, { "fx_delay_fb", 0.35f }, { "fx_delay_mix", 0.2f },
-            { "fx_space_size", 0.7f }, { "fx_space_mix", 0.25f }, { "master_vol", -6 } } },
+            { "fx_space_size", 0.7f }, { "fx_space_mix", 0.25f }, { "master_vol", 1.2f }, { "low_cut", 160 }, { "fx_glue", 0.3f } } },
         { "Nocturne Lead", "Lead", "Smooth supersaw lead with gentle vibrato and echoes.", {
             { "mono", 1 }, { "glide", 0.08f },
             { "oscA_wave", 0 }, { "oscA_voices", 5 }, { "oscA_detune", 0.2f },
@@ -128,16 +128,16 @@ const std::vector<Preset>& presets()
             { "amp_attack", 0.01f }, { "amp_decay", 0.3f }, { "amp_sustain", 0.8f }, { "amp_release", 0.3f },
             { "lfo_rate", 5 }, { "lfo_shape", 0 }, { "lfo_pitch", 0.15f },
             { "fx_delay_time", 2 }, { "fx_delay_fb", 0.45f }, { "fx_delay_mix", 0.25f },
-            { "fx_space_size", 0.7f }, { "fx_space_mix", 0.25f }, { "master_vol", -3 } } },
+            { "fx_space_size", 0.7f }, { "fx_space_mix", 0.25f }, { "master_vol", 1.3f }, { "low_cut", 160 }, { "fx_glue", 0.3f } } },
         { "Glide Saw Lead", "Lead", "Big, wide melodic-dubstep lead that slides between notes.", {
             { "mono", 1 }, { "glide", 0.12f },
             { "oscA_wave", 0 }, { "oscA_voices", 7 }, { "oscA_detune", 0.3f },
             { "oscB_wave", 0 }, { "oscB_voices", 5 }, { "oscB_detune", 0.25f }, { "oscB_oct", 1 }, { "oscB_level", 0.3f },
-            { "sub_level", 0.15f }, { "width", 0.9f },
+            { "width", 0.9f },
             { "flt_cutoff", 6500 }, { "flt_reso", 0.15f },
             { "amp_attack", 0.008f }, { "amp_decay", 0.3f }, { "amp_sustain", 0.9f }, { "amp_release", 0.3f },
             { "fx_chorus", 0.2f }, { "fx_delay_time", 2 }, { "fx_delay_fb", 0.35f }, { "fx_delay_mix", 0.18f },
-            { "fx_space_size", 0.75f }, { "fx_space_mix", 0.25f }, { "fx_tilt", 0.2f }, { "master_vol", -4 } } },
+            { "fx_space_size", 0.75f }, { "fx_space_mix", 0.25f }, { "fx_tilt", 0.2f }, { "master_vol", 2.3f }, { "low_cut", 160 }, { "fx_glue", 0.3f } } },
 
         // ---------------------------------------------------------------- Pluck
         { "Icy Pluck", "Pluck", "Short, glassy pluck with dotted echoes.", {
@@ -147,7 +147,7 @@ const std::vector<Preset>& presets()
             { "fenv_attack", 0.001f }, { "fenv_decay", 0.22f }, { "fenv_sustain", 0.0f }, { "fenv_release", 0.2f },
             { "amp_attack", 0.001f }, { "amp_decay", 0.35f }, { "amp_sustain", 0.0f }, { "amp_release", 0.3f },
             { "fx_chorus", 0.2f }, { "fx_delay_time", 2 }, { "fx_delay_fb", 0.4f }, { "fx_delay_mix", 0.25f },
-            { "fx_space_size", 0.6f }, { "fx_space_mix", 0.25f }, { "fx_pump", 0.4f }, { "fx_tilt", 0.6f }, { "master_vol", -7 } } },
+            { "fx_space_size", 0.6f }, { "fx_space_mix", 0.25f }, { "fx_pump", 0.4f }, { "fx_tilt", 0.6f }, { "master_vol", 6.0f }, { "low_cut", 180 }, { "fx_glue", 0.3f } } },
         { "Flume Pitch Pluck", "Pluck", "Zappy pluck that drops into each note, Flume-style. Great for fast melodies.", {
             { "oscA_wave", 0 }, { "oscA_voices", 5 }, { "oscA_detune", 0.25f },
             { "oscB_wave", 1 }, { "oscB_voices", 1 }, { "oscB_oct", 1 }, { "oscB_level", 0.3f },
@@ -157,7 +157,7 @@ const std::vector<Preset>& presets()
             { "amp_attack", 0.001f }, { "amp_decay", 0.4f }, { "amp_sustain", 0.0f }, { "amp_release", 0.3f },
             { "fx_drive_type", 3 }, { "fx_drive", 0.15f }, { "fx_chorus", 0.2f },
             { "fx_delay_time", 2 }, { "fx_delay_fb", 0.35f }, { "fx_delay_mix", 0.25f },
-            { "fx_space_size", 0.65f }, { "fx_space_mix", 0.3f }, { "fx_pump", 0.35f }, { "master_vol", -6 } } },
+            { "fx_space_size", 0.65f }, { "fx_space_mix", 0.3f }, { "fx_pump", 0.35f }, { "master_vol", 6.0f }, { "low_cut", 180 }, { "fx_glue", 0.3f } } },
         { "Kawaii Pluck", "Pluck", "Bright, bouncy future-bass pluck with a tiny pitch blip and pump.", {
             { "oscA_wave", 1 }, { "oscA_voices", 3 }, { "oscA_detune", 0.15f },
             { "oscB_wave", 0 }, { "oscB_voices", 3 }, { "oscB_detune", 0.2f }, { "oscB_oct", 1 }, { "oscB_level", 0.35f },
@@ -166,7 +166,7 @@ const std::vector<Preset>& presets()
             { "fenv_attack", 0.001f }, { "fenv_decay", 0.18f }, { "fenv_sustain", 0.0f }, { "fenv_release", 0.15f },
             { "amp_attack", 0.001f }, { "amp_decay", 0.25f }, { "amp_sustain", 0.0f }, { "amp_release", 0.2f },
             { "fx_chorus", 0.25f }, { "fx_delay_time", 0 }, { "fx_delay_fb", 0.3f }, { "fx_delay_mix", 0.2f },
-            { "fx_space_size", 0.55f }, { "fx_space_mix", 0.2f }, { "fx_pump", 0.3f }, { "fx_tilt", 0.4f }, { "master_vol", -6 } } },
+            { "fx_space_size", 0.55f }, { "fx_space_mix", 0.2f }, { "fx_pump", 0.3f }, { "fx_tilt", 0.4f }, { "master_vol", 6.0f }, { "low_cut", 180 }, { "fx_glue", 0.3f } } },
 
         // ---------------------------------------------------------------- Pad
         { "Angel Pad", "Pad", "Slow, soft, heavenly pad that swells in.", {
@@ -177,7 +177,7 @@ const std::vector<Preset>& presets()
             { "amp_attack", 1.2f }, { "amp_decay", 1.0f }, { "amp_sustain", 0.9f }, { "amp_release", 2.5f },
             { "lfo_rate", 0 }, { "lfo_shape", 0 }, { "lfo_cutoff", 0.25f },
             { "fx_chorus", 0.5f }, { "fx_delay_time", 3 }, { "fx_delay_fb", 0.4f }, { "fx_delay_mix", 0.15f },
-            { "fx_space_size", 0.9f }, { "fx_space_mix", 0.45f }, { "fx_tilt", 0.35f }, { "master_vol", -9 } } },
+            { "fx_space_size", 0.9f }, { "fx_space_mix", 0.45f }, { "fx_tilt", 0.35f }, { "master_vol", -7.0f }, { "low_cut", 120 }, { "fx_glue", 0.25f } } },
         { "Flume Shimmer Pad", "Pad", "Wide, sparkling pad with a high glittery layer and a huge room.", {
             { "oscA_wave", 0 }, { "oscA_voices", 9 }, { "oscA_detune", 0.5f },
             { "oscB_wave", 2 }, { "oscB_voices", 3 }, { "oscB_detune", 0.2f }, { "oscB_oct", 2 }, { "oscB_level", 0.35f },
@@ -186,7 +186,7 @@ const std::vector<Preset>& presets()
             { "lfo_rate", 0 }, { "lfo_shape", 0 }, { "lfo_cutoff", 0.15f },
             { "lofi_wobble", 0.12f },
             { "fx_chorus", 0.5f }, { "fx_delay_time", 4 }, { "fx_delay_fb", 0.45f }, { "fx_delay_mix", 0.15f },
-            { "fx_space_size", 0.95f }, { "fx_space_mix", 0.55f }, { "fx_tilt", 0.5f }, { "master_vol", -11 } } },
+            { "fx_space_size", 0.95f }, { "fx_space_mix", 0.55f }, { "fx_tilt", 0.5f }, { "master_vol", -8.5f }, { "low_cut", 120 }, { "fx_glue", 0.25f } } },
         { "Tape Haze Pad", "Pad", "Dusty, warbly lo-fi pad, like an old cassette. Joji bedroom feel.", {
             { "oscA_wave", 0 }, { "oscA_voices", 5 }, { "oscA_detune", 0.2f },
             { "oscB_wave", 2 }, { "oscB_voices", 1 }, { "oscB_oct", 1 }, { "oscB_level", 0.4f },
@@ -195,31 +195,31 @@ const std::vector<Preset>& presets()
             { "amp_attack", 0.4f }, { "amp_decay", 1.0f }, { "amp_sustain", 0.85f }, { "amp_release", 2.0f },
             { "lofi_wobble", 0.5f },
             { "fx_drive_type", 3 }, { "fx_drive", 0.25f }, { "fx_tilt", -0.4f }, { "fx_chorus", 0.3f },
-            { "fx_space_size", 0.7f }, { "fx_space_mix", 0.35f }, { "master_vol", -9 } } },
+            { "fx_space_size", 0.7f }, { "fx_space_mix", 0.35f }, { "master_vol", -7.5f }, { "low_cut", 120 }, { "fx_glue", 0.25f } } },
 
         // ---------------------------------------------------------------- Chords
         { "Stained Glass Chords", "Chords", "Lush, bright future-bass chords that breathe with the beat.", {
             { "oscA_wave", 0 }, { "oscA_voices", 7 }, { "oscA_detune", 0.45f },
             { "oscB_wave", 0 }, { "oscB_voices", 5 }, { "oscB_detune", 0.3f }, { "oscB_oct", 1 }, { "oscB_level", 0.35f },
-            { "sub_level", 0.15f }, { "width", 0.9f },
+            { "width", 0.9f },
             { "flt_cutoff", 7000 }, { "flt_reso", 0.15f }, { "flt_env", 0.25f },
             { "fenv_attack", 0.002f }, { "fenv_decay", 0.6f }, { "fenv_sustain", 0.3f }, { "fenv_release", 0.5f },
             { "amp_attack", 0.004f }, { "amp_decay", 0.5f }, { "amp_sustain", 0.85f }, { "amp_release", 0.45f },
             { "fx_chorus", 0.3f }, { "fx_delay_time", 2 }, { "fx_delay_fb", 0.3f }, { "fx_delay_mix", 0.12f },
-            { "fx_space_size", 0.7f }, { "fx_space_mix", 0.28f }, { "fx_pump", 0.75f }, { "fx_tilt", 0.25f }, { "master_vol", -8 } } },
+            { "fx_space_size", 0.7f }, { "fx_space_mix", 0.28f }, { "fx_pump", 0.75f }, { "fx_tilt", 0.25f }, { "master_vol", -5.1f }, { "low_cut", 140 }, { "fx_glue", 0.35f } } },
         { "Wobble Chords", "Chords", "Chopped, wobbling chords for the classic future-bass drop.", {
             { "oscA_wave", 0 }, { "oscA_voices", 7 }, { "oscA_detune", 0.45f },
             { "oscB_wave", 1 }, { "oscB_voices", 5 }, { "oscB_detune", 0.3f }, { "oscB_oct", 1 }, { "oscB_level", 0.3f },
-            { "sub_level", 0.2f }, { "width", 0.9f },
+            { "width", 0.9f },
             { "flt_cutoff", 4500 }, { "flt_reso", 0.25f }, { "flt_env", 0.2f },
             { "amp_attack", 0.004f }, { "amp_decay", 0.5f }, { "amp_sustain", 0.9f }, { "amp_release", 0.35f },
             { "lfo_rate", 4 }, { "lfo_shape", 2 }, { "lfo_volume", 0.85f }, { "lfo_cutoff", 0.5f },
             { "fx_chorus", 0.25f }, { "fx_space_size", 0.65f }, { "fx_space_mix", 0.22f }, { "fx_pump", 0.5f },
-            { "fx_tilt", 0.1f }, { "master_vol", -8 } } },
+            { "fx_tilt", 0.1f }, { "master_vol", -1.6f }, { "low_cut", 140 }, { "fx_glue", 0.35f } } },
         { "Wonky Chords", "Chords", "Warbly, pitch-bending Flume-style chords that pump and wobble.", {
             { "oscA_wave", 0 }, { "oscA_voices", 7 }, { "oscA_detune", 0.4f },
             { "oscB_wave", 1 }, { "oscB_voices", 3 }, { "oscB_detune", 0.2f }, { "oscB_oct", 1 }, { "oscB_level", 0.3f },
-            { "sub_level", 0.15f }, { "width", 0.9f },
+            { "width", 0.9f },
             { "pitch_env", -3.0f }, { "pitch_env_time", 0.12f },
             { "flt_cutoff", 3500 }, { "flt_reso", 0.2f }, { "flt_env", 0.3f },
             { "fenv_attack", 0.002f }, { "fenv_decay", 0.5f }, { "fenv_sustain", 0.3f },
@@ -227,14 +227,14 @@ const std::vector<Preset>& presets()
             { "lfo_rate", 3 }, { "lfo_shape", 0 }, { "lfo_pitch", 0.2f },
             { "lofi_wobble", 0.3f },
             { "fx_drive_type", 3 }, { "fx_drive", 0.2f }, { "fx_chorus", 0.2f },
-            { "fx_space_size", 0.7f }, { "fx_space_mix", 0.25f }, { "fx_pump", 0.7f }, { "fx_tilt", 0.2f }, { "master_vol", -8 } } },
+            { "fx_space_size", 0.7f }, { "fx_space_mix", 0.25f }, { "fx_pump", 0.7f }, { "fx_tilt", 0.2f }, { "master_vol", -5.9f }, { "low_cut", 140 }, { "fx_glue", 0.35f } } },
         { "Chrome Supersaw", "Chords", "Huge, bright supersaw wall for big drops and anthem chords.", {
             { "oscA_wave", 0 }, { "oscA_voices", 9 }, { "oscA_detune", 0.6f },
             { "oscB_wave", 0 }, { "oscB_voices", 9 }, { "oscB_detune", 0.5f }, { "oscB_oct", 1 }, { "oscB_level", 0.5f },
             { "width", 1.0f }, { "flt_cutoff", 12000 },
             { "amp_attack", 0.01f }, { "amp_decay", 0.5f }, { "amp_sustain", 0.9f }, { "amp_release", 0.6f },
             { "fx_chorus", 0.2f }, { "fx_space_size", 0.75f }, { "fx_space_mix", 0.3f },
-            { "fx_tilt", 0.3f }, { "fx_pump", 0.6f }, { "master_vol", -10 } } },
+            { "fx_tilt", 0.3f }, { "fx_pump", 0.6f }, { "master_vol", -7.0f }, { "low_cut", 140 }, { "fx_glue", 0.35f } } },
 
         // ---------------------------------------------------------------- Keys
         { "Dusty Keys", "Keys", "Soft, warm electric-piano style keys with a little grit.", {
@@ -244,7 +244,7 @@ const std::vector<Preset>& presets()
             { "flt_cutoff", 2200 }, { "flt_env", 0.3f }, { "fenv_decay", 0.6f }, { "fenv_sustain", 0.2f },
             { "amp_attack", 0.003f }, { "amp_decay", 0.9f }, { "amp_sustain", 0.4f }, { "amp_release", 0.5f },
             { "fx_drive", 0.2f }, { "fx_tilt", -0.5f }, { "fx_chorus", 0.35f },
-            { "fx_space_size", 0.5f }, { "fx_space_mix", 0.2f }, { "master_vol", -6 } } },
+            { "fx_space_size", 0.5f }, { "fx_space_mix", 0.2f }, { "master_vol", -5.1f }, { "low_cut", 90 }, { "fx_glue", 0.25f } } },
         { "Tape Keys", "Keys", "Gentle bell-tone keys on a warbly tape. Lo-fi and intimate.", {
             { "oscA_wave", 2 }, { "oscA_voices", 1 },
             { "oscB_wave", 3 }, { "oscB_voices", 1 }, { "oscB_oct", 1 }, { "oscB_level", 0.25f },
@@ -253,14 +253,14 @@ const std::vector<Preset>& presets()
             { "amp_attack", 0.002f }, { "amp_decay", 1.2f }, { "amp_sustain", 0.3f }, { "amp_release", 0.6f },
             { "lofi_wobble", 0.45f },
             { "fx_drive_type", 3 }, { "fx_drive", 0.2f }, { "fx_tilt", -0.4f }, { "fx_chorus", 0.25f },
-            { "fx_space_size", 0.55f }, { "fx_space_mix", 0.25f }, { "master_vol", -3 } } },
+            { "fx_space_size", 0.55f }, { "fx_space_mix", 0.25f }, { "master_vol", 2.8f }, { "low_cut", 90 }, { "fx_glue", 0.25f } } },
         { "Glass Bell", "Keys", "Clear, ringing bell with a fifth on top.", {
             { "oscA_wave", 3 }, { "oscA_voices", 1 }, { "oscA_oct", 1 }, { "oscA_level", 0.8f },
             { "oscB_wave", 2 }, { "oscB_voices", 3 }, { "oscB_detune", 0.1f }, { "oscB_oct", 2 }, { "oscB_fine", 7 }, { "oscB_level", 0.35f },
             { "flt_cutoff", 9000 }, { "flt_reso", 0.05f },
             { "amp_attack", 0.001f }, { "amp_decay", 1.2f }, { "amp_sustain", 0.0f }, { "amp_release", 1.2f },
             { "fx_chorus", 0.2f }, { "fx_delay_time", 4 }, { "fx_delay_fb", 0.35f }, { "fx_delay_mix", 0.2f },
-            { "fx_space_size", 0.8f }, { "fx_space_mix", 0.35f }, { "fx_tilt", 0.5f }, { "master_vol", -6 } } },
+            { "fx_space_size", 0.8f }, { "fx_space_mix", 0.35f }, { "fx_tilt", 0.5f }, { "master_vol", -1.3f }, { "low_cut", 90 }, { "fx_glue", 0.25f } } },
 
         // ---------------------------------------------------------------- Shimmer & FX
         { "Glitter Shimmer", "Shimmer & FX", "High, sparkly zaps that echo into a big room. Sprinkle on top of a drop.", {
@@ -270,7 +270,7 @@ const std::vector<Preset>& presets()
             { "flt_cutoff", 12000 }, { "flt_reso", 0.05f },
             { "amp_attack", 0.001f }, { "amp_decay", 0.3f }, { "amp_sustain", 0.0f }, { "amp_release", 0.3f },
             { "fx_chorus", 0.4f }, { "fx_delay_time", 0 }, { "fx_delay_fb", 0.55f }, { "fx_delay_mix", 0.35f },
-            { "fx_space_size", 0.9f }, { "fx_space_mix", 0.5f }, { "fx_tilt", 0.5f }, { "master_vol", -8 } } },
+            { "fx_space_size", 0.9f }, { "fx_space_mix", 0.5f }, { "fx_tilt", 0.5f }, { "master_vol", 6.0f }, { "low_cut", 220 }, { "fx_glue", 0.25f } } },
         { "Vowel Chops", "Shimmer & FX", "Robotic vocal-chop texture that jumps between vowels on the beat. Flume-style.", {
             { "oscA_wave", 0 }, { "oscA_voices", 3 }, { "oscA_detune", 0.15f },
             { "oscB_wave", 1 }, { "oscB_voices", 1 }, { "oscB_level", 0.4f },
@@ -279,7 +279,7 @@ const std::vector<Preset>& presets()
             { "lfo_rate", 5 }, { "lfo_shape", 5 }, { "lfo_cutoff", 0.7f }, { "lfo_volume", 0.4f },
             { "fx_drive_type", 3 }, { "fx_drive", 0.2f }, { "fx_chorus", 0.25f },
             { "fx_delay_time", 2 }, { "fx_delay_fb", 0.3f }, { "fx_delay_mix", 0.2f },
-            { "fx_space_size", 0.7f }, { "fx_space_mix", 0.3f }, { "master_vol", -8 } } },
+            { "fx_space_size", 0.7f }, { "fx_space_mix", 0.3f }, { "master_vol", -5.2f }, { "low_cut", 220 }, { "fx_glue", 0.25f } } },
         { "Riser Sweep", "Shimmer & FX", "Hold a note to build tension: noise and saws that rise over four seconds.", {
             { "oscA_wave", 0 }, { "oscA_voices", 7 }, { "oscA_detune", 0.5f },
             { "oscB_wave", 0 }, { "oscB_voices", 1 }, { "oscB_level", 0.0f },
@@ -289,9 +289,10 @@ const std::vector<Preset>& presets()
             { "fenv_attack", 4.0f }, { "fenv_decay", 1.0f }, { "fenv_sustain", 1.0f }, { "fenv_release", 1.0f },
             { "amp_attack", 2.5f }, { "amp_decay", 1.0f }, { "amp_sustain", 1.0f }, { "amp_release", 1.0f },
             { "fx_chorus", 0.3f }, { "fx_delay_time", 3 }, { "fx_delay_fb", 0.4f }, { "fx_delay_mix", 0.2f },
-            { "fx_space_size", 0.9f }, { "fx_space_mix", 0.45f }, { "master_vol", -8 } } },
+            { "fx_space_size", 0.9f }, { "fx_space_mix", 0.45f }, { "master_vol", -0.2f }, { "low_cut", 220 }, { "fx_glue", 0.25f } } },
 
 #include "PresetsV4.inc"
+#include "PresetsV5.inc"
         { "Init (blank)", "Blank", "A plain saw to build your own sound from scratch.", {} },
     };
     // Keep sounds of the same type together (in the order of presetCategories); Blank stays last.
@@ -367,6 +368,7 @@ void SynthVoice::setVowel (float fc, float reso, float sr)
 void SynthVoice::start (int newNote, float vel, bool legato, const SynthParams& p, Noise& rng, int delaySamples)
 {
     const bool wasActive = amp.isActive();
+    const bool sameNote = legato && newNote == note;
     startDelay = legato ? 0 : std::max (0, delaySamples);
     if (! legato) begun = false;
     if (! (p.mono && p.glideSec > 0.0005f && note >= 0 && wasActive))
@@ -377,18 +379,38 @@ void SynthVoice::start (int newNote, float vel, bool legato, const SynthParams& 
     sustained = false;
 
     if (legato)
+    {
+        // Joined notes keep their volume. The brightness envelope opens again from where it is,
+        // so every note still has its bite, and a repeated pitch gets a short, smooth dip.
+        if (sameNote)
+            articPos = 0;
+        if (std::abs (p.envAmt) > 0.001f)
+            fenv.noteOn();
         return;
+    }
 
     velocity = vel;
     pitchEnv = 1.0f;
+    articPos = -1;
     if (! wasActive)
     {
         // Fresh note: random unison phases for a lively supersaw, clean start for single voices.
         noise.seed (rng.state ^ (uint32_t) (newNote * 2654435761u));
         for (int u = 0; u < kMaxUnison; ++u)
         {
-            oscA[(size_t) u].phase = p.voicesA > 1 ? rng.uni() : 0.0f;
-            oscB[(size_t) u].phase = p.voicesB > 1 ? rng.uni() : 0.0f;
+            if (p.mono)
+            {
+                // One-note sounds (bass, leads) start the same way every time, so no note comes out
+                // louder or thinner than the last because of how the copies happened to line up.
+                const float g = 0.6180339f * (float) u;
+                oscA[(size_t) u].phase = p.voicesA > 1 ? g - std::floor (g) : 0.0f;
+                oscB[(size_t) u].phase = p.voicesB > 1 ? (g + 0.31f) - std::floor (g + 0.31f) : 0.0f;
+            }
+            else
+            {
+                oscA[(size_t) u].phase = p.voicesA > 1 ? rng.uni() : 0.0f;
+                oscB[(size_t) u].phase = p.voicesB > 1 ? rng.uni() : 0.0f;
+            }
         }
         sub.phase = 0.0f;
         filterL.reset(); filterR.reset(); formL.reset(); formR.reset();
@@ -411,7 +433,7 @@ void SynthVoice::release()
 
 void SynthVoice::kill()
 {
-    gate = false; sustained = false; note = -1; startDelay = 0; pluckPending = false;
+    gate = false; sustained = false; note = -1; startDelay = 0; pluckPending = false; articPos = -1;
     amp.kill(); fenv.kill();
 }
 
@@ -467,6 +489,9 @@ void SynthVoice::render (float* L, float* R, int numSamples, const SynthParams& 
     const bool useString = p.stringLevel > 0.0001f;
     const float strGain = p.stringLevel * 1.8f;
     const float strBright = clampf (p.stringBright * (0.75f + 0.25f * velocity), 0.0f, 1.0f);
+    // The sub stays clean and solid under talking, band and high pass filters instead of being filtered away.
+    const bool subAround = p.filterMode != 0;
+    const int articDown = (int) (0.006f * sr), articLen = (int) (0.045f * sr);
 
     while (i < numSamples)
     {
@@ -517,7 +542,8 @@ void SynthVoice::render (float* L, float* R, int numSamples, const SynthParams& 
                 const float s = oscA[(size_t) u].nextPM (wA, dtA[(size_t) u], pm);
                 l += s * gLA[(size_t) u]; r += s * gRA[(size_t) u];
             }
-            float mid = sub.next (Wave::Sine, dtSub) * p.subLevel + noise.next() * p.noiseLevel * 0.5f;
+            const float subS = sub.next (Wave::Sine, dtSub) * p.subLevel;
+            float mid = (subAround ? 0.0f : subS) + noise.next() * p.noiseLevel * 0.5f;
             if (useString)
                 mid += str.next() * strGain;
             l += mid; r += mid;
@@ -531,8 +557,17 @@ void SynthVoice::render (float* L, float* R, int numSamples, const SynthParams& 
                 l = filterL.process (l, p.filterMode);
                 r = filterR.process (r, p.filterMode);
             }
+            if (subAround) { l += subS * 1.4f; r += subS * 1.4f; }
+            if (articPos >= 0)
+            {
+                // down over 6 ms, back up over 39 ms, raised-cosine so it never clicks
+                const float t = articPos < articDown ? (float) articPos / (float) articDown
+                                                     : 1.0f - (float) (articPos - articDown) / (float) (articLen - articDown);
+                artic = 1.0f - 0.5f * (0.5f - 0.5f * std::cos (kPi * clampf (t, 0.0f, 1.0f)));
+                if (++articPos >= articLen) { articPos = -1; artic = 1.0f; }
+            }
             const float vol = 1.0f - p.lfoToVolume * (1.0f - (lfo[i + j] + 1.0f) * 0.5f);
-            const float g = a * velGain * vol * 0.3f;
+            const float g = a * velGain * vol * artic * 0.3f;
             L[i + j] += l * g;
             R[i + j] += r * g;
         }
@@ -625,6 +660,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout StainedGlassProcessor::creat
     l.add (intParam ("arp_octaves", "Arp Octaves", 1, 4, 1));
     l.add (floatParam ("arp_gate", "Arp Note Length", 0.1f, 1.0f, 0.6f, -1, "%", 0));
     l.add (floatParam ("fx_shimmer", "Shimmer", 0, 1, 0, -1, "%", 0));
+
+    // v5 additions (new IDs only, appended; their defaults leave older projects sounding as before)
+    l.add (floatParam ("connect", "Connect Notes", 0, 0.3f, 0, 0.08f, "s", 2));
+    l.add (floatParam ("low_cut", "Low Cut", 20, 600, 20, 150, "Hz", 0));
+    l.add (floatParam ("low_mono", "Mono Lows", 0, 300, 0, -1, "Hz", 0));
+    l.add (floatParam ("fx_glue", "Glue", 0, 1, 0, -1, "%", 0));
     return l;
 }
 
@@ -717,6 +758,10 @@ void StainedGlassProcessor::prepareToPlay (double sampleRate, int samplesPerBloc
     shimR.assign ((size_t) samplesPerBlock + 16, 0.0f);
     shimFb.assign ((size_t) samplesPerBlock + 16, 0.0f);
     shimFbLen = 0; shimLp = 0.0f;
+    lastLowCut = lastLowMono = -1.0f;
+    for (auto* f : { &lowCutHp[0], &lowCutHp[1], &lowCutHp2[0], &lowCutHp2[1], &sideHp, &sideHp2 }) f->reset();
+    glue.reset();
+    bridgeLeft = 0;
     for (int c = 0; c < 2; ++c)
     {
         cabHp[(size_t) c].reset(); cabLp1[(size_t) c].reset(); cabLp2[(size_t) c].reset(); cabMid[(size_t) c].reset();
@@ -768,6 +813,8 @@ void StainedGlassProcessor::readParams()
     arpOctaves = juce::jlimit (1, 4, (int) v ("arp_octaves"));
     arpGate = v ("arp_gate");
     shimmer = v ("fx_shimmer");
+    connectSec = v ("connect");
+    lowCut = v ("low_cut"); lowMono = v ("low_mono"); glueAmt = v ("fx_glue");
     lfoBeats = kLfoBeats[juce::jlimit (0, 9, (int) v ("lfo_rate"))];
     lfoShape = (int) v ("lfo_shape");
     pumpDepth = v ("fx_pump") * 0.9f;
@@ -839,7 +886,8 @@ void StainedGlassProcessor::noteOn (int note, float vel, bool allowStrum)
         heldNotes.erase (std::remove (heldNotes.begin(), heldNotes.end(), note), heldNotes.end());
         heldNotes.push_back (note);
         auto& v = voices[0];
-        const bool legato = v.isGateOn() && v.isActive();
+        const bool legato = v.isGateOn() && v.isActive();   // includes a key let go inside the Connect window
+        bridgeLeft = 0;
         v.start (note, vel, legato, params, rng);
         v.age = ++ageCounter;
         return;
@@ -998,6 +1046,8 @@ void StainedGlassProcessor::noteOff (int note)
         if (v.note != note || ! v.isGateOn()) return;
         if (! heldNotes.empty())
             v.start (heldNotes.back(), 1.0f, true, params, rng);
+        else if (connectSec > 0.0005f && arpMode == 0)
+            bridgeLeft = std::max (1, (int) (connectSec * sr));   // wait: if the next note comes soon, slide into it
         else if (sustainPedal)
             v.sustained = true;
         else
@@ -1017,6 +1067,7 @@ void StainedGlassProcessor::allNotesOff (bool hard)
     for (auto& v : voices)
         if (hard) v.kill(); else if (v.isGateOn()) v.release();
     heldNotes.clear();
+    bridgeLeft = 0;
     arpHeld.clear(); arpRunning = false; arpSounding = -1;
     strumGroup.clear();
 }
@@ -1051,6 +1102,24 @@ void StainedGlassProcessor::handleMidi (const juce::MidiMessage& m)
 void StainedGlassProcessor::renderVoices (float* L, float* R, int start, int num)
 {
     if (num <= 0) return;
+    if (bridgeLeft > 0)
+    {
+        // A one-note sound whose key was let go: keep it sounding through the Connect window, then let go.
+        const int k = std::min (bridgeLeft, num);
+        for (auto& v : voices)
+            v.render (L + start, R + start, k, params, lfoBuf.data() + start, bendSemis + lofiSemis, modWheel);
+        bridgeLeft -= k; start += k; num -= k;
+        if (bridgeLeft == 0)
+        {
+            auto& v = voices[0];
+            if (v.isGateOn() && heldNotes.empty())
+            {
+                if (sustainPedal) v.sustained = true;
+                else v.release();
+            }
+        }
+        if (num <= 0) return;
+    }
     for (auto& v : voices)
         v.render (L + start, R + start, num, params, lfoBuf.data() + start, bendSemis + lofiSemis, modWheel);
 }
@@ -1134,10 +1203,66 @@ void StainedGlassProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     }
 }
 
+void Glue::process (float* L, float* R, int n, float amount, float sr)
+{
+    // Gentle bus compressor: an RMS detector so a bass wave doesn't make the gain flutter, a soft knee,
+    // smoothed gain, a little make-up, then a soft ceiling that rounds off anything near full scale.
+    const float thr = -9.0f - 13.0f * amount;           // dBFS
+    const float slope = 1.0f - 1.0f / (1.5f + 3.0f * amount);
+    const float knee = 8.0f, makeup = 3.5f * amount;
+    const float det = std::exp (-1.0f / (0.02f * sr));
+    const float att = std::exp (-1.0f / (0.008f * sr)), rel = std::exp (-1.0f / (0.16f * sr));
+    for (int i = 0; i < n; ++i)
+    {
+        const float x2 = 0.5f * (L[i] * L[i] + R[i] * R[i]);
+        env = x2 + (env - x2) * det;
+        const float lvl = 10.0f * std::log10 (env + 1.0e-10f) + 3.0f;   // RMS to roughly peak scale
+        const float over = lvl - thr;
+        float gr = 0.0f;
+        if (over >= 0.5f * knee)      gr = over * slope;
+        else if (over > -0.5f * knee) gr = slope * (over + 0.5f * knee) * (over + 0.5f * knee) / (2.0f * knee);
+        gainDb = gr + (gainDb - gr) * (gr > gainDb ? att : rel);
+        const float g = std::exp2 ((makeup - gainDb) * 0.16609640f);   // dB to gain
+        auto soft = [] (float v)
+        {
+            const float a = std::abs (v);
+            if (a <= 0.75f) return v;
+            return (v < 0.0f ? -1.0f : 1.0f) * (0.75f + 0.2f * std::tanh ((a - 0.75f) / 0.2f));
+        };
+        L[i] = soft (L[i] * g);
+        R[i] = soft (R[i] * g);
+    }
+}
+
 void StainedGlassProcessor::processEffects (juce::AudioBuffer<float>& buffer, int n)
 {
     float* L = buffer.getWritePointer (0);
     float* R = buffer.getWritePointer (1);
+    const float fs = (float) sr;
+
+    // Low cut: keeps chords, pads, plucks and leads out of the bass's way.
+    if (lowCut > 21.0f)
+    {
+        if (std::abs (lowCut - lastLowCut) > 0.5f)
+        {
+            for (int c = 0; c < 2; ++c)
+            {
+                lowCutHp[(size_t) c].design (2, lowCut, 0.54f, fs);    // two stages: 24 dB per octave,
+                lowCutHp2[(size_t) c].design (2, lowCut, 1.31f, fs);   // Butterworth (no bump at the corner)
+            }
+            lastLowCut = lowCut;
+        }
+        for (int i = 0; i < n; ++i)
+        {
+            L[i] = lowCutHp2[0].process (lowCutHp[0].process (L[i]));
+            R[i] = lowCutHp2[1].process (lowCutHp[1].process (R[i]));
+        }
+    }
+    else if (lastLowCut > 0.0f)
+    {
+        for (auto* f : { &lowCutHp[0], &lowCutHp[1], &lowCutHp2[0], &lowCutHp2[1] }) f->reset();
+        lastLowCut = -1.0f;
+    }
 
     // Drive
     if (drive > 0.001f)
@@ -1173,7 +1298,6 @@ void StainedGlassProcessor::processEffects (juce::AudioBuffer<float>& buffer, in
         else if (driveType >= 4)   // guitar amp or fuzz pedal, through a speaker cabinet
         {
             const bool fuzz = driveType == 5;
-            const float fs = (float) sr;
             for (int c = 0; c < 2; ++c)
             {
                 cabHp[(size_t) c].design (2, fuzz ? 110.0f : 85.0f, 0.7f, fs);
@@ -1292,10 +1416,40 @@ void StainedGlassProcessor::processEffects (juce::AudioBuffer<float>& buffer, in
     if (reverbMix > 0.001f)
         reverb.process (ctx);
 
+    // Mono lows: everything below this point sits in the middle, like a bass in a finished mix.
+    if (lowMono > 1.0f)
+    {
+        if (std::abs (lowMono - lastLowMono) > 0.5f)
+        {
+            sideHp.design (2, lowMono, 0.54f, fs);
+            sideHp2.design (2, lowMono, 1.31f, fs);
+            lastLowMono = lowMono;
+        }
+        for (int i = 0; i < n; ++i)
+        {
+            const float m = 0.5f * (L[i] + R[i]);
+            const float sd = sideHp2.process (sideHp.process (0.5f * (L[i] - R[i])));
+            L[i] = m + sd; R[i] = m - sd;
+        }
+    }
+    else if (lastLowMono > 0.0f)
+    {
+        sideHp.reset(); sideHp2.reset();
+        lastLowMono = -1.0f;
+    }
+
     for (int i = 0; i < n; ++i)
     {
-        const float g = pumpBuf[(size_t) i] * outGain.getNextValue();
+        const float g = outGain.getNextValue();
         L[i] *= g; R[i] *= g;
+    }
+    if (glueAmt > 0.001f)
+        glue.process (L, R, n, glueAmt, fs);
+    else
+        glue.reset();
+    for (int i = 0; i < n; ++i)
+    {
+        L[i] *= pumpBuf[(size_t) i]; R[i] *= pumpBuf[(size_t) i];
     }
 }
 

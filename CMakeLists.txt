@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(StainedGlassSuite VERSION 4.0.0)
+project(StainedGlassSuite VERSION 5.0.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -69,5 +69,12 @@ if(SG_BUILD_TESTS)
     target_include_directories(RenderTest PRIVATE Source)
     target_compile_definitions(RenderTest PRIVATE SG_NO_PLUGIN_ENTRY=1 ${SG_COMMON_DEFS})
     target_link_libraries(RenderTest PRIVATE juce::juce_audio_utils juce::juce_dsp juce::juce_audio_formats
+        PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+    # Sound check: loudness, low end and brightness per sound, and how smoothly bass sounds join notes.
+    juce_add_console_app(SoundCheck PRODUCT_NAME "SoundCheck")
+    target_sources(SoundCheck PRIVATE tests/SoundCheck.cpp Source/Synth/SynthProcessor.cpp Source/Synth/SynthEditor.cpp)
+    target_include_directories(SoundCheck PRIVATE Source)
+    target_compile_definitions(SoundCheck PRIVATE SG_NO_PLUGIN_ENTRY=1 ${SG_COMMON_DEFS})
+    target_link_libraries(SoundCheck PRIVATE juce::juce_audio_utils juce::juce_dsp
         PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
 endif()

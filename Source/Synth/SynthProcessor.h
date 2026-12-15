@@ -35,6 +35,14 @@ struct SynthParams
     float stringLevel = 0.0f, stringBright = 0.6f, stringSustain = 3.0f, stringPick = 0.18f;
 };
 
+// v5 mix stage: compressor that evens out note-to-note level and keeps peaks under control.
+struct Glue
+{
+    float env = 0.0f, gainDb = 0.0f;
+    void reset() { env = 0.0f; gainDb = 0.0f; }
+    void process (float* L, float* R, int n, float amount, float sr);
+};
+
 // Factory sound list with the type each one belongs to.
 struct PresetInfo
 {
@@ -81,6 +89,8 @@ private:
     std::array<float, kMaxUnison> dtA {}, dtB {}, gLA {}, gRA {}, gLB {}, gRB {};
     float dtSub = 0.0f;
     PluckString str;
+    float artic = 1.0f;        // same-note legato: a short, smooth dip so repeated notes still speak
+    int articPos = -1;
     bool pluckPending = false, pluckFresh = false;
     uint32_t pluckSeed = 1;
 };
@@ -190,6 +200,14 @@ private:
     float pumpDepth = 0.0f;
 
     // effects
+    // v5: join short gaps between bass notes, cut lows from non-bass sounds, mono low end, glue
+    int bridgeLeft = 0;            // samples left before a released one-note sound really lets go
+    float connectSec = 0.0f;
+    float lowCut = 20.0f, lastLowCut = -1.0f, lowMono = 0.0f, lastLowMono = -1.0f, glueAmt = 0.0f;
+    std::array<Biquad, 2> lowCutHp, lowCutHp2;
+    Biquad sideHp, sideHp2;
+    Glue glue;
+
     float drive = 0.0f, tilt = 0.0f, lastTilt = 999.0f;
     int driveType = 0;
     int crushCount = 0;

@@ -1,4 +1,4 @@
-# Installing Synths and Drums on your Mac (version 4)
+# Installing Synths and Drums on your Mac (version 5)
 
 Inside this folder:
 
@@ -6,6 +6,8 @@ Inside this folder:
 - **VST3**, **Audio Units**, **Standalone Apps**: the same files, if you'd rather copy them by hand.
 
 These plugins are built just for you and aren't notarized by Apple, so macOS asks you to confirm once.
+
+**What's new in version 5:** basses glide smoothly from note to note instead of dipping between them, every bass keeps a clean, centered low end, the synths (leads, plucks, pads, chords, keys, arps, FX) now leave the low end to the bass so the two don't blur together, and all sounds come in at about the same loudness. There are 3 new basses and a new **Fit in the mix** row (see below).
 
 **Updating from an earlier version:** quit Ableton, run the new installer, open Ableton and press **Rescan**. The new version replaces the old one, and projects you saved before still open with the same sounds. In Ableton the plugins now show as **Synths** and **Drums** (the files on disk keep their old names, Stained Glass and Marble Drums, so the update lands on top of the old ones).
 
@@ -38,6 +40,7 @@ sudo xattr -dr com.apple.quarantine /Library/Audio/Plug-Ins/VST3/"Stained Glass.
 - **Simple** shows the 16 controls that change the most. **All controls** shows everything, grouped by what it changes. **Strings & arp** holds the new guitar, strum, arpeggiator and shimmer controls.
 - Point at any control and the line above the keyboard tells you what it does. Double-click a knob to reset it.
 - Wobble, Echo, Pump and the arpeggiator lock to your Ableton tempo.
+- **Fit in the mix** (All controls page): **Connect** joins notes that are close together so a bass line slides instead of stopping and starting. **Low Cut** removes low rumble so a synth sits above the bass. **Mono Lows** keeps the low end centered. **Glue** evens out the level so notes land at the same volume.
 - Ableton program changes (MIDI program 0, 1, 2...) also switch sounds, in list order.
 
 **Strings & arp page:**
@@ -48,19 +51,19 @@ sudo xattr -dr com.apple.quarantine /Library/Audio/Plug-Ins/VST3/"Stained Glass.
 - **Arpeggiator:** hold a chord and it plays the notes in turn. Pick a **Pattern** (Up, Down, Up and down, Random, As played), a **Rate** (1/4 to 1/32, with triplets), how many **Octaves** it climbs and **Note length**. Set Pattern to Off to play normally.
 - **Shimmer:** an octave-up reverb that builds a glittering halo above what you play.
 
-Sounds by type (new in version 4 are marked *):
+Sounds by type (new in version 5 are marked *):
 
 | Type | Sounds |
 |---|---|
-| Bass | Velvet Sub Bass, Titan Growl, Riddim Wobble, Hold On Reese, Sojourn Buzz Bass, Marble Growl Bass, Festival Reese*, Future Saw Bass*, Big Room Donk*, Electro Fuzz Bass*, 808 Glide*, Yoi Talk Bass* |
-| Lead | Sojourn Lead, Flume Vox Lead, Nocturne Lead, Glide Saw Lead, Euphoric Trance Lead*, Anthem Supersaw Lead*, Kawaii Chip Lead*, Whistle Lead*, Hyperpop Lead*, Shimmer Vox Lead* |
-| Pluck | Icy Pluck, Flume Pitch Pluck, Kawaii Pluck, Glass Harp Pluck*, Koto Pluck*, Soft Mallet*, Trance Pluck*, Saw Stab Pluck*, Music Box*, Bubble Pluck* |
-| Guitar | Clean Electric*, Crunch Rhythm*, Power Chord Distortion*, Screaming Lead Guitar*, Nylon Acoustic*, Steel Acoustic Strum*, Ambient Shimmer Guitar*, Finger Bass Guitar* |
-| Pad | Angel Pad, Flume Shimmer Pad, Tape Haze Pad, Euphoria Pad*, Glitter Pad*, Heaven Shimmer Pad*, Warm Analog Pad*, Choir Vowel Pad* |
-| Chords | Stained Glass Chords, Wobble Chords, Wonky Chords, Chrome Supersaw, Euphoric Supersaw Chords*, Festival Stab Chords*, Scoop Chords*, House Organ Stab*, Garage Chord Stab*, Sparkle Chords* |
-| Keys | Dusty Keys, Tape Keys, Glass Bell, Rhodes Keys*, House Piano*, Felt Piano*, Glass Celeste* |
-| Arp | Euphoric Trance Arp*, Glitter Arp*, Night Drive Arp*, Harp Cascade*, Bubble Arp*, House Stab Arp* (hold a chord) |
-| Shimmer & FX | Glitter Shimmer, Vowel Chops, Riser Sweep, Shimmer Swell*, Sparkle Bells*, Laser Zap*, Euphoric Build* |
+| Bass | Velvet Sub Bass, Titan Growl, Riddim Wobble, Hold On Reese, Sojourn Buzz Bass, Marble Growl Bass, Festival Reese, Future Saw Bass, Big Room Donk, Electro Fuzz Bass, 808 Glide, Yoi Talk Bass, Smooth Analog Bass*, Soft Round Bass*, Punchy Pluck Bass* |
+| Lead | Sojourn Lead, Flume Vox Lead, Nocturne Lead, Glide Saw Lead, Euphoric Trance Lead, Anthem Supersaw Lead, Kawaii Chip Lead, Whistle Lead, Hyperpop Lead, Shimmer Vox Lead |
+| Pluck | Icy Pluck, Flume Pitch Pluck, Kawaii Pluck, Glass Harp Pluck, Koto Pluck, Soft Mallet, Trance Pluck, Saw Stab Pluck, Music Box, Bubble Pluck |
+| Guitar | Clean Electric, Crunch Rhythm, Power Chord Distortion, Screaming Lead Guitar, Nylon Acoustic, Steel Acoustic Strum, Ambient Shimmer Guitar, Finger Bass Guitar |
+| Pad | Angel Pad, Flume Shimmer Pad, Tape Haze Pad, Euphoria Pad, Glitter Pad, Heaven Shimmer Pad, Warm Analog Pad, Choir Vowel Pad |
+| Chords | Stained Glass Chords, Wobble Chords, Wonky Chords, Chrome Supersaw, Euphoric Supersaw Chords, Festival Stab Chords, Scoop Chords, House Organ Stab, Garage Chord Stab, Sparkle Chords |
+| Keys | Dusty Keys, Tape Keys, Glass Bell, Rhodes Keys, House Piano, Felt Piano, Glass Celeste |
+| Arp | Euphoric Trance Arp, Glitter Arp, Night Drive Arp, Harp Cascade, Bubble Arp, House Stab Arp (hold a chord) |
+| Shimmer & FX | Glitter Shimmer, Vowel Chops, Riser Sweep, Shimmer Swell, Sparkle Bells, Laser Zap, Euphoric Build |
 
 ## Quick guide: Drums
 

@@ -1,24 +1,24 @@
         // ======================================================== v4 sounds
         // ---------------------------------------------------------------- Bass
         { "Festival Reese", "Bass", "EDM and drum and bass reese: two wide saws rubbing against each other, rolling slowly.", {
-            { "mono", 1 }, { "glide", 0.04f }, { "vel_sens", 0.1f },
+            { "mono", 1 }, { "glide", 0.04f }, { "vel_sens", 0.12f },
             { "oscA_wave", 0 }, { "oscA_voices", 2 }, { "oscA_detune", 0.32f },
             { "oscB_wave", 0 }, { "oscB_voices", 2 }, { "oscB_detune", 0.2f }, { "oscB_oct", -1 }, { "oscB_level", 0.45f },
             { "sub_level", 0.45f }, { "width", 0.5f },
             { "flt_cutoff", 950 }, { "flt_reso", 0.2f }, { "flt_key", 0.2f },
             { "amp_attack", 0.003f }, { "amp_sustain", 1.0f }, { "amp_release", 0.1f },
             { "lfo_rate", 0 }, { "lfo_shape", 1 }, { "lfo_cutoff", 0.3f },
-            { "fx_drive_type", 0 }, { "fx_drive", 0.35f }, { "fx_chorus", 0.0f }, { "fx_space_mix", 0.0f }, { "master_vol", -7 } } },
-        { "Future Saw Bass", "Bass", "Big, bright future-bass drop bass: a detuned saw wall that slides and pumps with the kick.", {
-            { "mono", 1 }, { "glide", 0.05f }, { "vel_sens", 0.1f },
-            { "oscA_wave", 0 }, { "oscA_voices", 7 }, { "oscA_detune", 0.35f },
+            { "fx_drive_type", 0 }, { "fx_drive", 0.35f }, { "fx_chorus", 0.0f }, { "fx_space_mix", 0.0f }, { "master_vol", -1.8f }, { "low_mono", 150 }, { "fx_glue", 0.55f }, { "fx_delay_mix", 0.0f }, { "fx_pump", 0.0f }, { "connect", 0.1f } } },
+        { "Future Saw Bass", "Bass", "Big, bright future-bass drop bass: a focused saw stack that slides between notes. Turn up Pump for the sidechain feel.", {
+            { "mono", 1 }, { "glide", 0.05f }, { "vel_sens", 0.12f },
+            { "oscA_wave", 0 }, { "oscA_voices", 4 }, { "oscA_detune", 0.25f },
             { "oscB_wave", 0 }, { "oscB_voices", 3 }, { "oscB_detune", 0.2f }, { "oscB_oct", 1 }, { "oscB_level", 0.3f },
-            { "sub_level", 0.6f }, { "width", 0.7f },
+            { "sub_level", 0.6f }, { "width", 0.45f },
             { "flt_cutoff", 1800 }, { "flt_reso", 0.2f }, { "flt_env", 0.3f }, { "flt_key", 0.3f },
             { "fenv_attack", 0.002f }, { "fenv_decay", 0.4f }, { "fenv_sustain", 0.3f },
             { "amp_attack", 0.003f }, { "amp_sustain", 1.0f }, { "amp_release", 0.12f },
-            { "fx_drive_type", 0 }, { "fx_drive", 0.25f }, { "fx_chorus", 0.15f }, { "fx_space_mix", 0.06f },
-            { "fx_pump", 0.6f }, { "master_vol", -9 } } },
+            { "fx_drive_type", 0 }, { "fx_drive", 0.25f }, { "fx_chorus", 0.0f }, { "fx_space_mix", 0.0f },
+            { "fx_pump", 0.0f }, { "master_vol", 0.2f }, { "low_mono", 150 }, { "fx_glue", 0.55f }, { "fx_delay_mix", 0.0f }, { "connect", 0.1f } } },
         { "Big Room Donk", "Bass", "Bouncy, hollow EDM donk that pops on every offbeat. Big-room and bass-house energy.", {
             { "oscA_wave", 4 }, { "oscA_voices", 1 },
             { "oscB_wave", 3 }, { "oscB_voices", 1 }, { "oscB_oct", -1 }, { "oscB_level", 0.5f },
@@ -26,26 +26,26 @@
             { "flt_type", 1 }, { "flt_cutoff", 900 }, { "flt_reso", 0.55f }, { "flt_env", 0.35f }, { "flt_key", 0.6f },
             { "fenv_attack", 0.001f }, { "fenv_decay", 0.12f }, { "fenv_sustain", 0.0f },
             { "amp_attack", 0.001f }, { "amp_decay", 0.2f }, { "amp_sustain", 0.0f }, { "amp_release", 0.1f },
-            { "fx_drive_type", 1 }, { "fx_drive", 0.3f }, { "fx_chorus", 0.0f }, { "fx_space_mix", 0.08f }, { "master_vol", -4 } } },
+            { "fx_drive_type", 1 }, { "fx_drive", 0.3f }, { "fx_chorus", 0.0f }, { "fx_space_mix", 0.0f }, { "master_vol", 6.0f }, { "vel_sens", 0.15f }, { "low_mono", 150 }, { "fx_glue", 0.55f }, { "fx_delay_mix", 0.0f }, { "fx_pump", 0.0f } } },
         { "Electro Fuzz Bass", "Bass", "Filthy, buzzing electro-house bass that chops in eighth notes.", {
-            { "mono", 1 }, { "vel_sens", 0.1f },
+            { "mono", 1 }, { "vel_sens", 0.12f },
             { "oscA_wave", 1 }, { "oscA_voices", 2 }, { "oscA_detune", 0.1f },
             { "oscB_wave", 0 }, { "oscB_voices", 2 }, { "oscB_detune", 0.15f }, { "oscB_oct", 0 }, { "oscB_semi", 7 }, { "oscB_level", 0.3f },
             { "sub_level", 0.45f }, { "width", 0.3f },
             { "flt_cutoff", 1500 }, { "flt_reso", 0.45f }, { "flt_key", 0.3f },
             { "amp_attack", 0.002f }, { "amp_sustain", 1.0f }, { "amp_release", 0.06f },
             { "lfo_rate", 4 }, { "lfo_shape", 3 }, { "lfo_cutoff", 0.5f },
-            { "fx_drive_type", 5 }, { "fx_drive", 0.5f }, { "fx_chorus", 0.0f }, { "fx_space_mix", 0.0f }, { "master_vol", -7 } } },
+            { "fx_drive_type", 5 }, { "fx_drive", 0.5f }, { "fx_chorus", 0.0f }, { "fx_space_mix", 0.0f }, { "master_vol", -4.1f }, { "low_mono", 150 }, { "fx_glue", 0.55f }, { "fx_delay_mix", 0.0f }, { "fx_pump", 0.0f }, { "connect", 0.08f }, { "glide", 0.02f } } },
         { "808 Glide", "Bass", "Booming 808 with a punchy drop and long slides between notes. Trap and future bass.", {
-            { "mono", 1 }, { "glide", 0.12f }, { "vel_sens", 0.2f },
+            { "mono", 1 }, { "glide", 0.12f }, { "vel_sens", 0.1f },
             { "oscA_wave", 3 }, { "oscA_voices", 1 }, { "oscA_level", 0.9f },
             { "oscB_wave", 2 }, { "oscB_voices", 1 }, { "oscB_oct", 1 }, { "oscB_level", 0.12f },
             { "pitch_env", 7.0f }, { "pitch_env_time", 0.04f },
             { "flt_cutoff", 2500 }, { "flt_reso", 0.0f }, { "flt_key", 0.0f },
-            { "amp_attack", 0.002f }, { "amp_decay", 1.6f }, { "amp_sustain", 0.4f }, { "amp_release", 0.25f },
-            { "fx_drive_type", 0 }, { "fx_drive", 0.35f }, { "fx_chorus", 0.0f }, { "fx_space_mix", 0.0f }, { "master_vol", -3 } } },
-        { "Yoi Talk Bass", "Bass", "A bass that talks: says \"yoi\" on every beat. Neuro and melodic dubstep.", {
-            { "mono", 1 }, { "glide", 0.02f }, { "vel_sens", 0.1f },
+            { "amp_attack", 0.002f }, { "amp_decay", 1.2f }, { "amp_sustain", 0.75f }, { "amp_release", 0.25f },
+            { "fx_drive_type", 0 }, { "fx_drive", 0.35f }, { "fx_chorus", 0.0f }, { "fx_space_mix", 0.0f }, { "master_vol", -2.2f }, { "low_mono", 150 }, { "fx_glue", 0.55f }, { "fx_delay_mix", 0.0f }, { "fx_pump", 0.0f }, { "connect", 0.06f } } },
+        { "Yoi Talk Bass", "Bass", "A bass that talks: says \"yoi\" on every beat over a clean sub. Neuro and melodic dubstep.", {
+            { "mono", 1 }, { "glide", 0.02f }, { "vel_sens", 0.12f },
             { "oscA_wave", 0 }, { "oscA_voices", 2 }, { "oscA_detune", 0.12f },
             { "oscB_wave", 3 }, { "oscB_voices", 1 }, { "oscB_level", 0.0f },
             { "fm_amount", 0.2f }, { "lfo_fm", 0.2f },
@@ -53,7 +53,7 @@
             { "flt_type", 4 }, { "flt_cutoff", 300 }, { "flt_reso", 0.6f }, { "flt_key", 0.1f },
             { "amp_attack", 0.002f }, { "amp_sustain", 1.0f }, { "amp_release", 0.08f },
             { "lfo_rate", 3 }, { "lfo_shape", 4 }, { "lfo_cutoff", 0.75f },
-            { "fx_drive_type", 0 }, { "fx_drive", 0.45f }, { "fx_chorus", 0.0f }, { "fx_space_mix", 0.0f }, { "master_vol", -6 } } },
+            { "fx_drive_type", 0 }, { "fx_drive", 0.45f }, { "fx_chorus", 0.0f }, { "fx_space_mix", 0.0f }, { "master_vol", 2.3f }, { "low_mono", 150 }, { "fx_glue", 0.55f }, { "fx_delay_mix", 0.0f }, { "fx_pump", 0.0f }, { "connect", 0.08f } } },
 
         // ---------------------------------------------------------------- Lead
         { "Euphoric Trance Lead", "Lead", "Soaring, glowing supersaw lead for the big emotional moment. Classic euphoric trance.", {
@@ -62,7 +62,7 @@
             { "width", 1.0f }, { "flt_cutoff", 6500 }, { "flt_reso", 0.1f }, { "flt_key", 0.2f },
             { "amp_attack", 0.01f }, { "amp_sustain", 0.9f }, { "amp_release", 0.4f },
             { "fx_chorus", 0.3f }, { "fx_delay_time", 2 }, { "fx_delay_fb", 0.45f }, { "fx_delay_mix", 0.22f },
-            { "fx_space_size", 0.85f }, { "fx_space_mix", 0.3f }, { "fx_shimmer", 0.2f }, { "fx_tilt", 0.3f }, { "master_vol", -9 } } },
+            { "fx_space_size", 0.85f }, { "fx_space_mix", 0.3f }, { "fx_shimmer", 0.2f }, { "fx_tilt", 0.3f }, { "master_vol", -0.1f }, { "low_cut", 160 }, { "fx_glue", 0.3f } } },
         { "Anthem Supersaw Lead", "Lead", "Huge, slightly crunchy festival lead that cuts through any drop.", {
             { "oscA_wave", 0 }, { "oscA_voices", 9 }, { "oscA_detune", 0.55f },
             { "oscB_wave", 1 }, { "oscB_voices", 3 }, { "oscB_detune", 0.2f }, { "oscB_oct", -1 }, { "oscB_level", 0.3f },
@@ -70,7 +70,7 @@
             { "amp_attack", 0.003f }, { "amp_sustain", 1.0f }, { "amp_release", 0.25f },
             { "fx_drive_type", 1 }, { "fx_drive", 0.15f }, { "fx_chorus", 0.2f },
             { "fx_delay_time", 1 }, { "fx_delay_fb", 0.3f }, { "fx_delay_mix", 0.15f },
-            { "fx_space_size", 0.75f }, { "fx_space_mix", 0.25f }, { "fx_pump", 0.5f }, { "fx_tilt", 0.25f }, { "master_vol", -13 } } },
+            { "fx_space_size", 0.75f }, { "fx_space_mix", 0.25f }, { "fx_pump", 0.5f }, { "fx_tilt", 0.25f }, { "master_vol", -2.1f }, { "low_cut", 160 }, { "fx_glue", 0.3f } } },
         { "Kawaii Chip Lead", "Lead", "Cute, bright chiptune lead with a quick vibrato. Kawaii future bass and hyperpop.", {
             { "mono", 1 }, { "glide", 0.03f },
             { "oscA_wave", 4 }, { "oscA_voices", 1 },
@@ -79,7 +79,7 @@
             { "amp_attack", 0.002f }, { "amp_sustain", 0.9f }, { "amp_release", 0.15f },
             { "lfo_rate", 5 }, { "lfo_shape", 0 }, { "lfo_pitch", 0.25f },
             { "fx_chorus", 0.15f }, { "fx_delay_time", 1 }, { "fx_delay_fb", 0.3f }, { "fx_delay_mix", 0.18f },
-            { "fx_space_mix", 0.2f }, { "master_vol", -4 } } },
+            { "fx_space_mix", 0.2f }, { "master_vol", -0.3f }, { "low_cut", 160 }, { "fx_glue", 0.3f } } },
         { "Whistle Lead", "Lead", "Pure, airy whistle with gentle vibrato and long echoes. Odesza and Flume chill moments.", {
             { "mono", 1 }, { "glide", 0.06f }, { "vel_sens", 0.3f },
             { "oscA_wave", 3 }, { "oscA_voices", 1 }, { "oscA_level", 0.85f },
@@ -89,7 +89,7 @@
             { "amp_attack", 0.04f }, { "amp_sustain", 0.9f }, { "amp_release", 0.3f },
             { "lfo_rate", 4 }, { "lfo_shape", 0 }, { "lfo_pitch", 0.15f },
             { "fx_chorus", 0.1f }, { "fx_delay_time", 4 }, { "fx_delay_fb", 0.45f }, { "fx_delay_mix", 0.25f },
-            { "fx_space_size", 0.85f }, { "fx_space_mix", 0.35f }, { "master_vol", -6 } } },
+            { "fx_space_size", 0.85f }, { "fx_space_mix", 0.35f }, { "master_vol", -0.9f }, { "low_cut", 160 }, { "fx_glue", 0.3f } } },
         { "Hyperpop Lead", "Lead", "Zappy, crunchy square lead that blips up into every note. Loud and playful.", {
             { "mono", 1 }, { "glide", 0.02f },
             { "oscA_wave", 1 }, { "oscA_voices", 3 }, { "oscA_detune", 0.12f },
@@ -98,7 +98,7 @@
             { "flt_cutoff", 6000 }, { "flt_reso", 0.15f },
             { "amp_attack", 0.001f }, { "amp_sustain", 0.85f }, { "amp_release", 0.12f },
             { "fx_drive_type", 3 }, { "fx_drive", 0.35f }, { "fx_chorus", 0.2f },
-            { "fx_delay_time", 0 }, { "fx_delay_fb", 0.3f }, { "fx_delay_mix", 0.15f }, { "fx_space_mix", 0.15f }, { "master_vol", -5 } } },
+            { "fx_delay_time", 0 }, { "fx_delay_fb", 0.3f }, { "fx_delay_mix", 0.15f }, { "fx_space_mix", 0.15f }, { "master_vol", -1.7f }, { "low_cut", 160 }, { "fx_glue", 0.3f } } },
         { "Shimmer Vox Lead", "Lead", "A singing, vowel-shaped lead with a halo that climbs an octave above it.", {
             { "mono", 1 }, { "glide", 0.05f },
             { "oscA_wave", 0 }, { "oscA_voices", 3 }, { "oscA_detune", 0.15f },
@@ -108,7 +108,7 @@
             { "amp_attack", 0.02f }, { "amp_sustain", 0.9f }, { "amp_release", 0.3f },
             { "lfo_rate", 4 }, { "lfo_shape", 0 }, { "lfo_pitch", 0.1f },
             { "fx_delay_time", 2 }, { "fx_delay_fb", 0.4f }, { "fx_delay_mix", 0.18f },
-            { "fx_space_size", 0.8f }, { "fx_space_mix", 0.25f }, { "fx_shimmer", 0.5f }, { "master_vol", -6 } } },
+            { "fx_space_size", 0.8f }, { "fx_space_mix", 0.25f }, { "fx_shimmer", 0.5f }, { "master_vol", -3.9f }, { "low_cut", 160 }, { "fx_glue", 0.3f } } },
 
         // ---------------------------------------------------------------- Pluck
         { "Glass Harp Pluck", "Pluck", "A real plucked string, bright and glassy, ringing into a shimmering octave halo.", {
@@ -118,7 +118,7 @@
             { "flt_cutoff", 14000 }, { "flt_key", 0.0f },
             { "amp_attack", 0.001f }, { "amp_decay", 0.9f }, { "amp_sustain", 0.0f }, { "amp_release", 0.6f },
             { "fx_chorus", 0.15f }, { "fx_delay_time", 2 }, { "fx_delay_fb", 0.35f }, { "fx_delay_mix", 0.18f },
-            { "fx_space_size", 0.8f }, { "fx_space_mix", 0.25f }, { "fx_shimmer", 0.35f }, { "fx_tilt", 0.2f }, { "master_vol", -4 } } },
+            { "fx_space_size", 0.8f }, { "fx_space_mix", 0.25f }, { "fx_shimmer", 0.35f }, { "fx_tilt", 0.2f }, { "master_vol", -4.1f }, { "low_cut", 180 }, { "fx_glue", 0.3f } } },
         { "Koto Pluck", "Pluck", "Twangy plucked string with a woody bite, like a koto. Lovely for melodic future bass.", {
             { "oscA_level", 0.0f }, { "oscA_voices", 1 }, { "oscB_level", 0.0f }, { "oscB_voices", 1 },
             { "string_level", 1.0f }, { "string_bright", 0.7f }, { "string_sustain", 1.3f }, { "string_pick", 0.06f },
@@ -126,14 +126,14 @@
             { "flt_type", 1 }, { "flt_cutoff", 2400 }, { "flt_reso", 0.1f }, { "flt_key", 0.6f },
             { "amp_attack", 0.001f }, { "amp_decay", 0.8f }, { "amp_sustain", 0.0f }, { "amp_release", 0.4f },
             { "fx_chorus", 0.0f }, { "fx_delay_time", 1 }, { "fx_delay_fb", 0.3f }, { "fx_delay_mix", 0.15f },
-            { "fx_space_size", 0.65f }, { "fx_space_mix", 0.22f }, { "master_vol", -1 } } },
+            { "fx_space_size", 0.65f }, { "fx_space_mix", 0.22f }, { "master_vol", 1.1f }, { "low_cut", 180 }, { "fx_glue", 0.3f } } },
         { "Soft Mallet", "Pluck", "Warm, rounded marimba-like mallet. Gentle and woody.", {
             { "oscA_wave", 5 }, { "oscA_voices", 1 }, { "oscA_level", 0.85f },
             { "oscB_wave", 3 }, { "oscB_voices", 1 }, { "oscB_oct", 2 }, { "oscB_level", 0.18f },
             { "fm_amount", 0.06f },
             { "flt_cutoff", 5000 }, { "flt_reso", 0.0f }, { "flt_key", 0.4f },
             { "amp_attack", 0.001f }, { "amp_decay", 0.45f }, { "amp_sustain", 0.0f }, { "amp_release", 0.3f },
-            { "fx_chorus", 0.1f }, { "fx_space_size", 0.6f }, { "fx_space_mix", 0.22f }, { "master_vol", -3 } } },
+            { "fx_chorus", 0.1f }, { "fx_space_size", 0.6f }, { "fx_space_mix", 0.22f }, { "master_vol", 6.0f }, { "low_cut", 180 }, { "fx_glue", 0.3f } } },
         { "Trance Pluck", "Pluck", "Tight, bright supersaw pluck with dotted echoes and a pump. Euphoric EDM.", {
             { "oscA_wave", 0 }, { "oscA_voices", 7 }, { "oscA_detune", 0.35f },
             { "oscB_wave", 0 }, { "oscB_voices", 3 }, { "oscB_detune", 0.2f }, { "oscB_oct", 1 }, { "oscB_level", 0.3f },
@@ -142,16 +142,16 @@
             { "fenv_attack", 0.001f }, { "fenv_decay", 0.2f }, { "fenv_sustain", 0.0f },
             { "amp_attack", 0.001f }, { "amp_decay", 0.3f }, { "amp_sustain", 0.0f }, { "amp_release", 0.25f },
             { "fx_chorus", 0.2f }, { "fx_delay_time", 2 }, { "fx_delay_fb", 0.45f }, { "fx_delay_mix", 0.28f },
-            { "fx_space_size", 0.75f }, { "fx_space_mix", 0.3f }, { "fx_pump", 0.5f }, { "fx_tilt", 0.3f }, { "master_vol", -3 } } },
+            { "fx_space_size", 0.75f }, { "fx_space_mix", 0.3f }, { "fx_pump", 0.5f }, { "fx_tilt", 0.3f }, { "master_vol", 6.0f }, { "low_cut", 180 }, { "fx_glue", 0.3f } } },
         { "Saw Stab Pluck", "Pluck", "Short, punchy saw stab for future-bass chord hits and fast riffs.", {
             { "oscA_wave", 0 }, { "oscA_voices", 7 }, { "oscA_detune", 0.4f },
             { "oscB_wave", 1 }, { "oscB_voices", 3 }, { "oscB_detune", 0.2f }, { "oscB_oct", 1 }, { "oscB_level", 0.25f },
-            { "sub_level", 0.1f }, { "width", 0.9f },
+            { "width", 0.9f },
             { "flt_cutoff", 2500 }, { "flt_reso", 0.15f }, { "flt_env", 0.4f },
             { "fenv_attack", 0.001f }, { "fenv_decay", 0.15f }, { "fenv_sustain", 0.0f },
             { "amp_attack", 0.001f }, { "amp_decay", 0.18f }, { "amp_sustain", 0.0f }, { "amp_release", 0.12f },
             { "fx_drive_type", 0 }, { "fx_drive", 0.2f }, { "fx_chorus", 0.25f },
-            { "fx_space_size", 0.6f }, { "fx_space_mix", 0.2f }, { "fx_pump", 0.35f }, { "master_vol", -7 } } },
+            { "fx_space_size", 0.6f }, { "fx_space_mix", 0.2f }, { "fx_pump", 0.35f }, { "master_vol", 6.0f }, { "low_cut", 180 }, { "fx_glue", 0.3f } } },
         { "Music Box", "Pluck", "Tiny, twinkling music-box bells. Sweet and a little sad.", {
             { "oscA_wave", 3 }, { "oscA_voices", 1 }, { "oscA_oct", 1 }, { "oscA_level", 0.8f },
             { "oscB_wave", 3 }, { "oscB_voices", 1 }, { "oscB_oct", 2 }, { "oscB_semi", 7 }, { "oscB_level", 0.0f },
@@ -160,7 +160,7 @@
             { "amp_attack", 0.001f }, { "amp_decay", 0.9f }, { "amp_sustain", 0.0f }, { "amp_release", 0.8f },
             { "lofi_wobble", 0.08f },
             { "fx_chorus", 0.1f }, { "fx_delay_time", 3 }, { "fx_delay_fb", 0.3f }, { "fx_delay_mix", 0.12f },
-            { "fx_space_size", 0.7f }, { "fx_space_mix", 0.3f }, { "master_vol", -6 } } },
+            { "fx_space_size", 0.7f }, { "fx_space_mix", 0.3f }, { "master_vol", -2.1f }, { "low_cut", 180 }, { "fx_glue", 0.3f } } },
         { "Bubble Pluck", "Pluck", "Wet, popping bubble blips. Great for playful fills and arps.", {
             { "oscA_wave", 3 }, { "oscA_voices", 1 },
             { "oscB_wave", 2 }, { "oscB_voices", 1 }, { "oscB_oct", 1 }, { "oscB_level", 0.2f },
@@ -169,7 +169,7 @@
             { "fenv_attack", 0.001f }, { "fenv_decay", 0.08f }, { "fenv_sustain", 0.0f },
             { "amp_attack", 0.001f }, { "amp_decay", 0.16f }, { "amp_sustain", 0.0f }, { "amp_release", 0.1f },
             { "fx_chorus", 0.2f }, { "fx_delay_time", 0 }, { "fx_delay_fb", 0.35f }, { "fx_delay_mix", 0.2f },
-            { "fx_space_mix", 0.2f }, { "master_vol", -2 } } },
+            { "fx_space_mix", 0.2f }, { "master_vol", 6.0f }, { "low_cut", 180 }, { "fx_glue", 0.3f } } },
 
         // ---------------------------------------------------------------- Guitar
         { "Clean Electric", "Guitar", "Clean electric guitar through a warm amp with a touch of chorus. Chords strum low to high.", {
@@ -180,7 +180,7 @@
             { "amp_attack", 0.001f }, { "amp_decay", 2.0f }, { "amp_sustain", 1.0f }, { "amp_release", 0.18f },
             { "fx_drive_type", 4 }, { "fx_drive", 0.1f }, { "fx_chorus", 0.3f },
             { "fx_delay_time", 3 }, { "fx_delay_fb", 0.25f }, { "fx_delay_mix", 0.1f },
-            { "fx_space_size", 0.6f }, { "fx_space_mix", 0.2f }, { "master_vol", -4 } } },
+            { "fx_space_size", 0.6f }, { "fx_space_mix", 0.2f }, { "master_vol", -0.8f }, { "low_cut", 80 }, { "fx_glue", 0.3f } } },
         { "Crunch Rhythm", "Guitar", "Gritty, crunchy rhythm guitar. Pop-punk and indie chords.", {
             { "oscA_level", 0.0f }, { "oscA_voices", 1 }, { "oscB_level", 0.0f }, { "oscB_voices", 1 },
             { "string_level", 0.9f }, { "string_bright", 0.72f }, { "string_sustain", 3.0f }, { "string_pick", 0.12f },
@@ -188,7 +188,7 @@
             { "flt_cutoff", 12000 }, { "flt_key", 0.0f },
             { "amp_attack", 0.001f }, { "amp_decay", 2.0f }, { "amp_sustain", 1.0f }, { "amp_release", 0.12f },
             { "fx_drive_type", 4 }, { "fx_drive", 0.4f }, { "fx_chorus", 0.0f },
-            { "fx_space_size", 0.5f }, { "fx_space_mix", 0.15f }, { "master_vol", -8 } } },
+            { "fx_space_size", 0.5f }, { "fx_space_mix", 0.15f }, { "master_vol", -12.8f }, { "low_cut", 80 }, { "fx_glue", 0.3f } } },
         { "Power Chord Distortion", "Guitar", "Thick, saturated distortion for power chords and heavy riffs. Play two or three notes.", {
             { "oscA_wave", 0 }, { "oscA_voices", 1 }, { "oscA_level", 0.12f }, { "oscB_level", 0.0f }, { "oscB_voices", 1 },
             { "string_level", 0.9f }, { "string_bright", 0.75f }, { "string_sustain", 6.0f }, { "string_pick", 0.1f },
@@ -196,7 +196,7 @@
             { "flt_cutoff", 9000 }, { "flt_key", 0.0f },
             { "amp_attack", 0.001f }, { "amp_decay", 2.0f }, { "amp_sustain", 1.0f }, { "amp_release", 0.1f },
             { "fx_drive_type", 4 }, { "fx_drive", 0.85f }, { "fx_chorus", 0.0f },
-            { "fx_space_size", 0.5f }, { "fx_space_mix", 0.12f }, { "master_vol", -9 } } },
+            { "fx_space_size", 0.5f }, { "fx_space_mix", 0.12f }, { "master_vol", -16.0f }, { "low_cut", 80 }, { "fx_glue", 0.3f } } },
         { "Screaming Lead Guitar", "Guitar", "Singing, sustained solo guitar with vibrato and echo. Slide between notes.", {
             { "mono", 1 }, { "glide", 0.05f },
             { "oscA_wave", 0 }, { "oscA_voices", 1 }, { "oscA_level", 0.3f }, { "oscB_level", 0.0f }, { "oscB_voices", 1 },
@@ -206,7 +206,7 @@
             { "lfo_rate", 4 }, { "lfo_shape", 0 }, { "lfo_pitch", 0.15f },
             { "fx_drive_type", 4 }, { "fx_drive", 0.8f }, { "fx_chorus", 0.0f },
             { "fx_delay_time", 3 }, { "fx_delay_fb", 0.35f }, { "fx_delay_mix", 0.2f },
-            { "fx_space_size", 0.7f }, { "fx_space_mix", 0.22f }, { "master_vol", -9 } } },
+            { "fx_space_size", 0.7f }, { "fx_space_mix", 0.22f }, { "master_vol", -13.8f }, { "low_cut", 80 }, { "fx_glue", 0.3f } } },
         { "Nylon Acoustic", "Guitar", "Soft, warm nylon-string guitar. Intimate and gentle.", {
             { "oscA_level", 0.0f }, { "oscA_voices", 1 }, { "oscB_level", 0.0f }, { "oscB_voices", 1 },
             { "string_level", 1.0f }, { "string_bright", 0.35f }, { "string_sustain", 2.5f }, { "string_pick", 0.22f },
@@ -214,7 +214,7 @@
             { "flt_cutoff", 7000 }, { "flt_key", 0.0f },
             { "amp_attack", 0.001f }, { "amp_decay", 2.0f }, { "amp_sustain", 1.0f }, { "amp_release", 0.25f },
             { "fx_chorus", 0.0f }, { "fx_tilt", -0.1f },
-            { "fx_space_size", 0.55f }, { "fx_space_mix", 0.2f }, { "master_vol", -4 } } },
+            { "fx_space_size", 0.55f }, { "fx_space_mix", 0.2f }, { "master_vol", 2.4f }, { "low_cut", 80 }, { "fx_glue", 0.3f } } },
         { "Steel Acoustic Strum", "Guitar", "Bright steel-string acoustic. Hold a chord and it strums from the low string up.", {
             { "oscA_level", 0.0f }, { "oscA_voices", 1 }, { "oscB_level", 0.0f }, { "oscB_voices", 1 },
             { "string_level", 1.0f }, { "string_bright", 0.82f }, { "string_sustain", 3.5f }, { "string_pick", 0.1f },
@@ -222,7 +222,7 @@
             { "flt_cutoff", 14000 }, { "flt_key", 0.0f },
             { "amp_attack", 0.001f }, { "amp_decay", 2.0f }, { "amp_sustain", 1.0f }, { "amp_release", 0.3f },
             { "fx_chorus", 0.12f }, { "fx_tilt", 0.15f },
-            { "fx_space_size", 0.6f }, { "fx_space_mix", 0.2f }, { "master_vol", -9 } } },
+            { "fx_space_size", 0.6f }, { "fx_space_mix", 0.2f }, { "master_vol", -4.7f }, { "low_cut", 80 }, { "fx_glue", 0.3f } } },
         { "Ambient Shimmer Guitar", "Guitar", "Clean guitar dissolving into a huge octave-up shimmer. Post-rock and euphoric builds.", {
             { "oscA_level", 0.0f }, { "oscA_voices", 1 }, { "oscB_level", 0.0f }, { "oscB_voices", 1 },
             { "string_level", 0.9f }, { "string_bright", 0.6f }, { "string_sustain", 6.0f }, { "string_pick", 0.15f },
@@ -231,14 +231,14 @@
             { "amp_attack", 0.001f }, { "amp_decay", 2.0f }, { "amp_sustain", 1.0f }, { "amp_release", 0.8f },
             { "fx_drive_type", 4 }, { "fx_drive", 0.08f }, { "fx_chorus", 0.35f },
             { "fx_delay_time", 2 }, { "fx_delay_fb", 0.5f }, { "fx_delay_mix", 0.25f },
-            { "fx_space_size", 0.9f }, { "fx_space_mix", 0.35f }, { "fx_shimmer", 0.65f }, { "master_vol", -9 } } },
+            { "fx_space_size", 0.9f }, { "fx_space_mix", 0.35f }, { "fx_shimmer", 0.65f }, { "master_vol", -10.1f }, { "low_cut", 80 }, { "fx_glue", 0.3f } } },
         { "Finger Bass Guitar", "Guitar", "Round, plucked electric bass guitar with a solid low end.", {
             { "oscA_level", 0.0f }, { "oscA_voices", 1 }, { "oscB_level", 0.0f }, { "oscB_voices", 1 },
             { "string_level", 1.0f }, { "string_bright", 0.32f }, { "string_sustain", 2.5f }, { "string_pick", 0.28f },
             { "sub_level", 0.25f }, { "width", 0.0f },
             { "flt_cutoff", 3000 }, { "flt_key", 0.0f },
-            { "amp_attack", 0.001f }, { "amp_decay", 2.0f }, { "amp_sustain", 1.0f }, { "amp_release", 0.1f },
-            { "fx_drive_type", 0 }, { "fx_drive", 0.15f }, { "fx_chorus", 0.0f }, { "fx_space_mix", 0.0f }, { "master_vol", 0 } } },
+            { "amp_attack", 0.001f }, { "amp_decay", 2.0f }, { "amp_sustain", 1.0f }, { "amp_release", 0.18f },
+            { "fx_drive_type", 0 }, { "fx_drive", 0.15f }, { "fx_chorus", 0.0f }, { "fx_space_mix", 0.0f }, { "master_vol", 5.4f }, { "vel_sens", 0.15f }, { "low_mono", 150 }, { "fx_glue", 0.5f } } },
 
         // ---------------------------------------------------------------- Pad
         { "Euphoria Pad", "Pad", "Huge, glowing supersaw pad with a shimmer that rises above it. Goosebumps.", {
@@ -248,7 +248,7 @@
             { "amp_attack", 0.8f }, { "amp_decay", 1.0f }, { "amp_sustain", 0.9f }, { "amp_release", 2.5f },
             { "lfo_rate", 0 }, { "lfo_shape", 0 }, { "lfo_cutoff", 0.15f },
             { "fx_chorus", 0.45f }, { "fx_space_size", 0.95f }, { "fx_space_mix", 0.4f }, { "fx_shimmer", 0.45f },
-            { "fx_tilt", 0.3f }, { "master_vol", -11 } } },
+            { "fx_tilt", 0.3f }, { "master_vol", -12.2f }, { "low_cut", 120 }, { "fx_glue", 0.25f } } },
         { "Glitter Pad", "Pad", "Soft pad with a layer of tiny sparkles that flicker in sixteenth notes.", {
             { "oscA_wave", 0 }, { "oscA_voices", 7 }, { "oscA_detune", 0.3f },
             { "oscB_wave", 4 }, { "oscB_voices", 3 }, { "oscB_detune", 0.3f }, { "oscB_oct", 2 }, { "oscB_level", 0.3f },
@@ -257,14 +257,14 @@
             { "amp_attack", 0.4f }, { "amp_sustain", 0.9f }, { "amp_release", 2.0f },
             { "lfo_rate", 5 }, { "lfo_shape", 5 }, { "lfo_cutoff", 0.35f },
             { "fx_chorus", 0.4f }, { "fx_delay_time", 0 }, { "fx_delay_fb", 0.4f }, { "fx_delay_mix", 0.15f },
-            { "fx_space_size", 0.9f }, { "fx_space_mix", 0.4f }, { "fx_shimmer", 0.3f }, { "fx_tilt", 0.5f }, { "master_vol", -12 } } },
+            { "fx_space_size", 0.9f }, { "fx_space_mix", 0.4f }, { "fx_shimmer", 0.3f }, { "fx_tilt", 0.5f }, { "master_vol", -9.8f }, { "low_cut", 120 }, { "fx_glue", 0.25f } } },
         { "Heaven Shimmer Pad", "Pad", "Pure, airy tones that bloom into a cathedral of octaves. Hold one chord and let it grow.", {
             { "oscA_wave", 5 }, { "oscA_voices", 3 }, { "oscA_detune", 0.2f },
             { "oscB_wave", 2 }, { "oscB_voices", 3 }, { "oscB_detune", 0.2f }, { "oscB_oct", 1 }, { "oscB_level", 0.4f },
             { "width", 1.0f }, { "flt_cutoff", 6000 }, { "flt_key", 0.2f },
             { "amp_attack", 1.0f }, { "amp_decay", 1.0f }, { "amp_sustain", 0.9f }, { "amp_release", 3.0f },
             { "fx_chorus", 0.4f }, { "fx_space_size", 0.95f }, { "fx_space_mix", 0.45f }, { "fx_shimmer", 0.8f },
-            { "fx_tilt", 0.2f }, { "master_vol", -9 } } },
+            { "fx_tilt", 0.2f }, { "master_vol", -13.6f }, { "low_cut", 120 }, { "fx_glue", 0.25f } } },
         { "Warm Analog Pad", "Pad", "Thick, warm, vintage-style pad with a slow filter sweep.", {
             { "oscA_wave", 1 }, { "oscA_voices", 3 }, { "oscA_detune", 0.25f },
             { "oscB_wave", 0 }, { "oscB_voices", 3 }, { "oscB_detune", 0.3f }, { "oscB_oct", 0 }, { "oscB_fine", 8 }, { "oscB_level", 0.5f },
@@ -272,7 +272,7 @@
             { "amp_attack", 0.5f }, { "amp_sustain", 0.9f }, { "amp_release", 1.8f },
             { "lfo_rate", 0 }, { "lfo_shape", 1 }, { "lfo_cutoff", 0.35f },
             { "fx_drive_type", 0 }, { "fx_drive", 0.15f }, { "fx_chorus", 0.4f }, { "fx_tilt", -0.2f },
-            { "fx_space_size", 0.75f }, { "fx_space_mix", 0.3f }, { "master_vol", -9 } } },
+            { "fx_space_size", 0.75f }, { "fx_space_mix", 0.3f }, { "master_vol", -13.2f }, { "low_cut", 120 }, { "fx_glue", 0.25f } } },
         { "Choir Vowel Pad", "Pad", "Breathy, choir-like pad that slowly sings through ooh and aah.", {
             { "oscA_wave", 0 }, { "oscA_voices", 7 }, { "oscA_detune", 0.3f },
             { "oscB_wave", 2 }, { "oscB_voices", 3 }, { "oscB_detune", 0.2f }, { "oscB_level", 0.3f },
@@ -280,18 +280,18 @@
             { "flt_type", 4 }, { "flt_cutoff", 800 }, { "flt_reso", 0.45f },
             { "amp_attack", 0.7f }, { "amp_sustain", 0.9f }, { "amp_release", 2.0f },
             { "lfo_rate", 0 }, { "lfo_shape", 1 }, { "lfo_cutoff", 0.4f },
-            { "fx_chorus", 0.5f }, { "fx_space_size", 0.9f }, { "fx_space_mix", 0.45f }, { "fx_shimmer", 0.15f }, { "master_vol", -8 } } },
+            { "fx_chorus", 0.5f }, { "fx_space_size", 0.9f }, { "fx_space_mix", 0.45f }, { "fx_shimmer", 0.15f }, { "master_vol", -7.2f }, { "low_cut", 120 }, { "fx_glue", 0.25f } } },
 
         // ---------------------------------------------------------------- Chords
         { "Euphoric Supersaw Chords", "Chords", "Massive, emotional supersaw chords that pump with the kick and glow on top.", {
             { "oscA_wave", 0 }, { "oscA_voices", 9 }, { "oscA_detune", 0.5f },
             { "oscB_wave", 0 }, { "oscB_voices", 5 }, { "oscB_detune", 0.35f }, { "oscB_oct", 1 }, { "oscB_level", 0.35f },
-            { "sub_level", 0.12f }, { "width", 1.0f },
+            { "width", 1.0f },
             { "flt_cutoff", 8000 }, { "flt_reso", 0.1f },
             { "amp_attack", 0.005f }, { "amp_sustain", 0.9f }, { "amp_release", 0.5f },
             { "fx_chorus", 0.35f }, { "fx_delay_time", 2 }, { "fx_delay_fb", 0.3f }, { "fx_delay_mix", 0.1f },
             { "fx_space_size", 0.85f }, { "fx_space_mix", 0.3f }, { "fx_shimmer", 0.25f }, { "fx_pump", 0.8f },
-            { "fx_tilt", 0.3f }, { "master_vol", -11 } } },
+            { "fx_tilt", 0.3f }, { "master_vol", -7.4f }, { "low_cut", 140 }, { "fx_glue", 0.35f } } },
         { "Festival Stab Chords", "Chords", "Short, punchy EDM chord stabs with a big room behind them.", {
             { "oscA_wave", 0 }, { "oscA_voices", 9 }, { "oscA_detune", 0.5f },
             { "oscB_wave", 1 }, { "oscB_voices", 3 }, { "oscB_detune", 0.2f }, { "oscB_oct", -1 }, { "oscB_level", 0.25f },
@@ -300,17 +300,17 @@
             { "fenv_attack", 0.001f }, { "fenv_decay", 0.2f }, { "fenv_sustain", 0.0f },
             { "amp_attack", 0.002f }, { "amp_decay", 0.3f }, { "amp_sustain", 0.15f }, { "amp_release", 0.2f },
             { "fx_drive_type", 1 }, { "fx_drive", 0.15f }, { "fx_chorus", 0.2f },
-            { "fx_space_size", 0.85f }, { "fx_space_mix", 0.35f }, { "fx_tilt", 0.2f }, { "master_vol", -7 } } },
+            { "fx_space_size", 0.85f }, { "fx_space_mix", 0.35f }, { "fx_tilt", 0.2f }, { "master_vol", 4.7f }, { "low_cut", 140 }, { "fx_glue", 0.35f } } },
         { "Scoop Chords", "Chords", "Future-bass chords that swoop up into every hit. Melodic and emotional.", {
             { "oscA_wave", 0 }, { "oscA_voices", 7 }, { "oscA_detune", 0.45f },
             { "oscB_wave", 0 }, { "oscB_voices", 5 }, { "oscB_detune", 0.3f }, { "oscB_oct", 1 }, { "oscB_level", 0.3f },
-            { "sub_level", 0.12f }, { "width", 0.95f },
+            { "width", 0.95f },
             { "pitch_env", -12.0f }, { "pitch_env_time", 0.07f },
             { "flt_cutoff", 5500 }, { "flt_reso", 0.15f }, { "flt_env", 0.25f },
             { "fenv_attack", 0.002f }, { "fenv_decay", 0.5f }, { "fenv_sustain", 0.3f },
             { "amp_attack", 0.003f }, { "amp_sustain", 0.85f }, { "amp_release", 0.4f },
             { "fx_chorus", 0.3f }, { "fx_space_size", 0.75f }, { "fx_space_mix", 0.28f }, { "fx_pump", 0.7f },
-            { "fx_tilt", 0.25f }, { "master_vol", -10 } } },
+            { "fx_tilt", 0.25f }, { "master_vol", -4.7f }, { "low_cut", 140 }, { "fx_glue", 0.35f } } },
         { "House Organ Stab", "Chords", "Classic 90s house organ chord stab. Bouncy, hollow and soulful. UK house and garage.", {
             { "oscA_wave", 5 }, { "oscA_voices", 2 }, { "oscA_detune", 0.08f },
             { "oscB_wave", 1 }, { "oscB_voices", 1 }, { "oscB_oct", 1 }, { "oscB_level", 0.15f },
@@ -319,7 +319,7 @@
             { "amp_attack", 0.002f }, { "amp_decay", 0.28f }, { "amp_sustain", 0.25f }, { "amp_release", 0.12f },
             { "fx_drive_type", 0 }, { "fx_drive", 0.2f }, { "fx_chorus", 0.3f },
             { "fx_delay_time", 1 }, { "fx_delay_fb", 0.25f }, { "fx_delay_mix", 0.12f },
-            { "fx_space_size", 0.55f }, { "fx_space_mix", 0.18f }, { "fx_pump", 0.3f }, { "master_vol", -5 } } },
+            { "fx_space_size", 0.55f }, { "fx_space_mix", 0.18f }, { "fx_pump", 0.3f }, { "master_vol", 1.6f }, { "low_cut", 140 }, { "fx_glue", 0.35f } } },
         { "Garage Chord Stab", "Chords", "Dark, swung UK garage chord stab with a little filter bite. Play it on the offbeats.", {
             { "oscA_wave", 0 }, { "oscA_voices", 3 }, { "oscA_detune", 0.2f },
             { "oscB_wave", 1 }, { "oscB_voices", 2 }, { "oscB_detune", 0.15f }, { "oscB_level", 0.35f },
@@ -327,7 +327,7 @@
             { "fenv_attack", 0.001f }, { "fenv_decay", 0.16f }, { "fenv_sustain", 0.0f },
             { "amp_attack", 0.002f }, { "amp_decay", 0.25f }, { "amp_sustain", 0.1f }, { "amp_release", 0.15f },
             { "fx_chorus", 0.35f }, { "fx_delay_time", 2 }, { "fx_delay_fb", 0.3f }, { "fx_delay_mix", 0.15f },
-            { "fx_space_size", 0.6f }, { "fx_space_mix", 0.2f }, { "fx_tilt", -0.1f }, { "master_vol", -5 } } },
+            { "fx_space_size", 0.6f }, { "fx_space_mix", 0.2f }, { "fx_tilt", -0.1f }, { "master_vol", 6.0f }, { "low_cut", 140 }, { "fx_glue", 0.35f } } },
         { "Sparkle Chords", "Chords", "Bright chords that glitter and flicker in sixteenths, with a high sparkle on top.", {
             { "oscA_wave", 0 }, { "oscA_voices", 7 }, { "oscA_detune", 0.4f },
             { "oscB_wave", 4 }, { "oscB_voices", 3 }, { "oscB_detune", 0.25f }, { "oscB_oct", 1 }, { "oscB_level", 0.35f },
@@ -337,7 +337,7 @@
             { "lfo_rate", 5 }, { "lfo_shape", 5 }, { "lfo_volume", 0.5f }, { "lfo_cutoff", 0.3f },
             { "fx_chorus", 0.3f }, { "fx_delay_time", 0 }, { "fx_delay_fb", 0.35f }, { "fx_delay_mix", 0.12f },
             { "fx_space_size", 0.8f }, { "fx_space_mix", 0.3f }, { "fx_shimmer", 0.2f }, { "fx_pump", 0.5f },
-            { "fx_tilt", 0.4f }, { "master_vol", -11 } } },
+            { "fx_tilt", 0.4f }, { "master_vol", -4.3f }, { "low_cut", 140 }, { "fx_glue", 0.35f } } },
 
         // ---------------------------------------------------------------- Keys
         { "Rhodes Keys", "Keys", "Soft, bell-like electric piano with a gentle tremolo. Neo-soul and lo-fi.", {
@@ -348,7 +348,7 @@
             { "amp_attack", 0.002f }, { "amp_decay", 1.6f }, { "amp_sustain", 0.3f }, { "amp_release", 0.35f },
             { "lfo_rate", 4 }, { "lfo_shape", 0 }, { "lfo_volume", 0.15f },
             { "fx_drive_type", 0 }, { "fx_drive", 0.15f }, { "fx_chorus", 0.35f },
-            { "fx_space_size", 0.55f }, { "fx_space_mix", 0.2f }, { "fx_tilt", -0.15f }, { "master_vol", -5 } } },
+            { "fx_space_size", 0.55f }, { "fx_space_mix", 0.2f }, { "fx_tilt", -0.15f }, { "master_vol", -3.7f }, { "low_cut", 90 }, { "fx_glue", 0.25f } } },
         { "House Piano", "Keys", "Bright, hammered 90s house piano. Big chord stabs for UK house and piano anthems.", {
             { "oscA_wave", 5 }, { "oscA_voices", 1 }, { "oscA_level", 0.3f },
             { "oscB_wave", 3 }, { "oscB_voices", 1 }, { "oscB_oct", 1 }, { "oscB_level", 0.08f },
@@ -356,7 +356,7 @@
             { "flt_cutoff", 13000 }, { "flt_key", 0.0f },
             { "amp_attack", 0.001f }, { "amp_decay", 1.2f }, { "amp_sustain", 0.35f }, { "amp_release", 0.3f },
             { "fx_drive_type", 0 }, { "fx_drive", 0.1f }, { "fx_chorus", 0.15f }, { "fx_tilt", 0.25f },
-            { "fx_space_size", 0.6f }, { "fx_space_mix", 0.2f }, { "fx_pump", 0.25f }, { "master_vol", -6 } } },
+            { "fx_space_size", 0.6f }, { "fx_space_mix", 0.2f }, { "fx_pump", 0.25f }, { "master_vol", -2.6f }, { "low_cut", 90 }, { "fx_glue", 0.25f } } },
         { "Felt Piano", "Keys", "Muted, soft piano with a worn cassette feel. Bedroom-pop and Joji moods.", {
             { "oscA_wave", 3 }, { "oscA_voices", 1 }, { "oscA_level", 0.25f },
             { "oscB_level", 0.0f }, { "oscB_voices", 1 },
@@ -366,14 +366,14 @@
             { "amp_attack", 0.002f }, { "amp_decay", 1.5f }, { "amp_sustain", 0.4f }, { "amp_release", 0.4f },
             { "lofi_wobble", 0.35f },
             { "fx_drive_type", 3 }, { "fx_drive", 0.1f }, { "fx_tilt", -0.3f }, { "fx_chorus", 0.1f },
-            { "fx_space_size", 0.6f }, { "fx_space_mix", 0.25f }, { "master_vol", 0 } } },
+            { "fx_space_size", 0.6f }, { "fx_space_mix", 0.25f }, { "master_vol", 3.1f }, { "low_cut", 90 }, { "fx_glue", 0.25f } } },
         { "Glass Celeste", "Keys", "Clear, chiming celeste bells with a soft shimmer. Magical and delicate.", {
             { "oscA_wave", 3 }, { "oscA_voices", 1 }, { "oscA_oct", 1 }, { "oscA_level", 0.8f },
             { "oscB_wave", 3 }, { "oscB_voices", 1 }, { "oscB_oct", 2 }, { "oscB_level", 0.15f },
             { "fm_amount", 0.15f },
             { "flt_cutoff", 12000 }, { "flt_key", 0.0f },
             { "amp_attack", 0.001f }, { "amp_decay", 1.4f }, { "amp_sustain", 0.0f }, { "amp_release", 1.0f },
-            { "fx_chorus", 0.2f }, { "fx_space_size", 0.85f }, { "fx_space_mix", 0.3f }, { "fx_shimmer", 0.35f }, { "master_vol", -6 } } },
+            { "fx_chorus", 0.2f }, { "fx_space_size", 0.85f }, { "fx_space_mix", 0.3f }, { "fx_shimmer", 0.35f }, { "master_vol", -6.9f }, { "low_cut", 90 }, { "fx_glue", 0.25f } } },
 
         // ---------------------------------------------------------------- Arp
         { "Euphoric Trance Arp", "Arp", "Hold a chord: a supersaw arpeggio races up and down two octaves. Pure euphoria.", {
@@ -385,7 +385,7 @@
             { "fenv_attack", 0.001f }, { "fenv_decay", 0.15f }, { "fenv_sustain", 0.1f },
             { "amp_attack", 0.001f }, { "amp_decay", 0.2f }, { "amp_sustain", 0.5f }, { "amp_release", 0.12f },
             { "fx_chorus", 0.2f }, { "fx_delay_time", 2 }, { "fx_delay_fb", 0.4f }, { "fx_delay_mix", 0.2f },
-            { "fx_space_size", 0.8f }, { "fx_space_mix", 0.3f }, { "fx_pump", 0.5f }, { "fx_tilt", 0.3f }, { "master_vol", -4 } } },
+            { "fx_space_size", 0.8f }, { "fx_space_mix", 0.3f }, { "fx_pump", 0.5f }, { "fx_tilt", 0.3f }, { "master_vol", 4.6f }, { "low_cut", 180 }, { "fx_glue", 0.3f } } },
         { "Glitter Arp", "Arp", "Hold a chord: tiny, sparkling notes scatter randomly across three octaves into a shimmer.", {
             { "arp_mode", 4 }, { "arp_rate", 4 }, { "arp_octaves", 3 }, { "arp_gate", 0.4f },
             { "oscA_wave", 4 }, { "oscA_voices", 3 }, { "oscA_detune", 0.15f }, { "oscA_oct", 1 },
@@ -394,7 +394,7 @@
             { "flt_cutoff", 8000 }, { "flt_key", 0.0f },
             { "amp_attack", 0.001f }, { "amp_decay", 0.12f }, { "amp_sustain", 0.0f }, { "amp_release", 0.1f },
             { "fx_chorus", 0.3f }, { "fx_delay_time", 2 }, { "fx_delay_fb", 0.45f }, { "fx_delay_mix", 0.25f },
-            { "fx_space_size", 0.9f }, { "fx_space_mix", 0.35f }, { "fx_shimmer", 0.45f }, { "fx_tilt", 0.4f }, { "master_vol", -6 } } },
+            { "fx_space_size", 0.9f }, { "fx_space_mix", 0.35f }, { "fx_shimmer", 0.45f }, { "fx_tilt", 0.4f }, { "master_vol", 1.1f }, { "low_cut", 180 }, { "fx_glue", 0.3f } } },
         { "Night Drive Arp", "Arp", "Hold a chord: a driving 80s-style saw arpeggio in sixteenths. Synthwave.", {
             { "arp_mode", 1 }, { "arp_rate", 3 }, { "arp_octaves", 2 }, { "arp_gate", 0.5f },
             { "oscA_wave", 0 }, { "oscA_voices", 2 }, { "oscA_detune", 0.15f },
@@ -403,14 +403,14 @@
             { "fenv_attack", 0.001f }, { "fenv_decay", 0.14f }, { "fenv_sustain", 0.05f },
             { "amp_attack", 0.001f }, { "amp_decay", 0.25f }, { "amp_sustain", 0.4f }, { "amp_release", 0.1f },
             { "fx_chorus", 0.35f }, { "fx_delay_time", 2 }, { "fx_delay_fb", 0.35f }, { "fx_delay_mix", 0.18f },
-            { "fx_space_size", 0.7f }, { "fx_space_mix", 0.25f }, { "master_vol", -5 } } },
+            { "fx_space_size", 0.7f }, { "fx_space_mix", 0.25f }, { "master_vol", 3.5f }, { "low_cut", 180 }, { "fx_glue", 0.3f } } },
         { "Harp Cascade", "Arp", "Hold a chord: a harp sweeps up three octaves in fast triplets and rings out.", {
             { "arp_mode", 1 }, { "arp_rate", 4 }, { "arp_octaves", 3 }, { "arp_gate", 1.0f },
             { "oscA_level", 0.0f }, { "oscA_voices", 1 }, { "oscB_level", 0.0f }, { "oscB_voices", 1 },
             { "string_level", 1.0f }, { "string_bright", 0.65f }, { "string_sustain", 2.5f }, { "string_pick", 0.2f },
             { "flt_cutoff", 12000 }, { "flt_key", 0.0f },
             { "amp_attack", 0.001f }, { "amp_decay", 2.0f }, { "amp_sustain", 1.0f }, { "amp_release", 1.2f },
-            { "fx_chorus", 0.15f }, { "fx_space_size", 0.85f }, { "fx_space_mix", 0.3f }, { "fx_shimmer", 0.3f }, { "master_vol", -6 } } },
+            { "fx_chorus", 0.15f }, { "fx_space_size", 0.85f }, { "fx_space_mix", 0.3f }, { "fx_shimmer", 0.3f }, { "master_vol", -7.4f }, { "low_cut", 180 }, { "fx_glue", 0.3f } } },
         { "Bubble Arp", "Arp", "Hold a chord: playful bubbles pop in a random pattern. Fun for future-bass breaks.", {
             { "arp_mode", 4 }, { "arp_rate", 3 }, { "arp_octaves", 2 }, { "arp_gate", 0.5f },
             { "oscA_wave", 3 }, { "oscA_voices", 1 },
@@ -420,7 +420,7 @@
             { "fenv_attack", 0.001f }, { "fenv_decay", 0.08f }, { "fenv_sustain", 0.0f },
             { "amp_attack", 0.001f }, { "amp_decay", 0.16f }, { "amp_sustain", 0.0f }, { "amp_release", 0.1f },
             { "fx_chorus", 0.2f }, { "fx_delay_time", 0 }, { "fx_delay_fb", 0.35f }, { "fx_delay_mix", 0.2f },
-            { "fx_space_mix", 0.2f }, { "master_vol", -2 } } },
+            { "fx_space_mix", 0.2f }, { "master_vol", 5.8f }, { "low_cut", 180 }, { "fx_glue", 0.3f } } },
         { "House Stab Arp", "Arp", "Hold a chord: organ stabs bounce on the eighths in the order you played them. UK house groove.", {
             { "arp_mode", 5 }, { "arp_rate", 1 }, { "arp_octaves", 1 }, { "arp_gate", 0.45f },
             { "oscA_wave", 5 }, { "oscA_voices", 2 }, { "oscA_detune", 0.08f },
@@ -430,7 +430,7 @@
             { "amp_attack", 0.002f }, { "amp_decay", 0.28f }, { "amp_sustain", 0.25f }, { "amp_release", 0.12f },
             { "fx_drive_type", 0 }, { "fx_drive", 0.2f }, { "fx_chorus", 0.3f },
             { "fx_delay_time", 2 }, { "fx_delay_fb", 0.3f }, { "fx_delay_mix", 0.15f },
-            { "fx_space_size", 0.55f }, { "fx_space_mix", 0.18f }, { "fx_pump", 0.3f }, { "master_vol", -2 } } },
+            { "fx_space_size", 0.55f }, { "fx_space_mix", 0.18f }, { "fx_pump", 0.3f }, { "master_vol", 5.3f }, { "low_cut", 180 }, { "fx_glue", 0.3f } } },
 
         // ---------------------------------------------------------------- Shimmer & FX
         { "Shimmer Swell", "Shimmer & FX", "Hold a chord: soft tones swell up into a rising wall of octave shimmer. Perfect before a drop.", {
@@ -438,7 +438,7 @@
             { "oscB_wave", 3 }, { "oscB_voices", 1 }, { "oscB_oct", 1 }, { "oscB_level", 0.4f },
             { "width", 1.0f }, { "flt_cutoff", 5000 },
             { "amp_attack", 2.0f }, { "amp_sustain", 1.0f }, { "amp_release", 3.0f },
-            { "fx_chorus", 0.4f }, { "fx_space_size", 0.95f }, { "fx_space_mix", 0.4f }, { "fx_shimmer", 1.0f }, { "master_vol", -9 } } },
+            { "fx_chorus", 0.4f }, { "fx_space_size", 0.95f }, { "fx_space_mix", 0.4f }, { "fx_shimmer", 1.0f }, { "master_vol", -19.1f }, { "low_cut", 220 }, { "fx_glue", 0.25f } } },
         { "Sparkle Bells", "Shimmer & FX", "High, glittering bells that trail off into a twinkling shimmer.", {
             { "oscA_wave", 3 }, { "oscA_voices", 1 }, { "oscA_oct", 2 }, { "oscA_level", 0.7f },
             { "oscB_wave", 3 }, { "oscB_voices", 1 }, { "oscB_oct", 2 }, { "oscB_semi", 7 }, { "oscB_level", 0.0f },
@@ -446,7 +446,7 @@
             { "flt_cutoff", 14000 }, { "flt_key", 0.0f },
             { "amp_attack", 0.001f }, { "amp_decay", 0.6f }, { "amp_sustain", 0.0f }, { "amp_release", 0.6f },
             { "fx_chorus", 0.3f }, { "fx_delay_time", 2 }, { "fx_delay_fb", 0.5f }, { "fx_delay_mix", 0.3f },
-            { "fx_space_size", 0.9f }, { "fx_space_mix", 0.35f }, { "fx_shimmer", 0.6f }, { "master_vol", -6 } } },
+            { "fx_space_size", 0.9f }, { "fx_space_mix", 0.35f }, { "fx_shimmer", 0.6f }, { "master_vol", 0.2f }, { "low_cut", 220 }, { "fx_glue", 0.25f } } },
         { "Laser Zap", "Shimmer & FX", "Sci-fi laser zaps that dive two octaves. Fills, transitions and drops.", {
             { "oscA_wave", 1 }, { "oscA_voices", 3 }, { "oscA_detune", 0.2f }, { "oscA_oct", 1 },
             { "oscB_level", 0.0f }, { "oscB_voices", 1 },
@@ -454,7 +454,7 @@
             { "flt_cutoff", 6000 }, { "flt_reso", 0.3f },
             { "amp_attack", 0.001f }, { "amp_decay", 0.3f }, { "amp_sustain", 0.0f }, { "amp_release", 0.2f },
             { "fx_drive_type", 1 }, { "fx_drive", 0.2f }, { "fx_delay_time", 1 }, { "fx_delay_fb", 0.4f }, { "fx_delay_mix", 0.25f },
-            { "fx_space_mix", 0.25f }, { "master_vol", -11 } } },
+            { "fx_space_mix", 0.25f }, { "master_vol", 6.0f }, { "low_cut", 220 }, { "fx_glue", 0.25f } } },
         { "Euphoric Build", "Shimmer & FX", "Hold a chord: a supersaw climbs, opens and speeds up a sixteenth gate for a big lift.", {
             { "oscA_wave", 0 }, { "oscA_voices", 9 }, { "oscA_detune", 0.45f },
             { "oscB_wave", 0 }, { "oscB_voices", 5 }, { "oscB_oct", 1 }, { "oscB_level", 0.3f },
@@ -464,4 +464,4 @@
             { "fenv_attack", 4.0f }, { "fenv_decay", 1.0f }, { "fenv_sustain", 1.0f },
             { "amp_attack", 1.0f }, { "amp_sustain", 1.0f }, { "amp_release", 1.5f },
             { "lfo_rate", 5 }, { "lfo_shape", 3 }, { "lfo_volume", 0.6f },
-            { "fx_chorus", 0.3f }, { "fx_space_size", 0.9f }, { "fx_space_mix", 0.35f }, { "fx_shimmer", 0.3f }, { "master_vol", -10 } } },
+            { "fx_chorus", 0.3f }, { "fx_space_size", 0.9f }, { "fx_space_mix", 0.35f }, { "fx_shimmer", 0.3f }, { "master_vol", -7.6f }, { "low_cut", 220 }, { "fx_glue", 0.25f } } },

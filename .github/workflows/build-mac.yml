@@ -22,10 +22,13 @@ jobs:
           -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
 
       - name: Build
-        run: cmake --build build --config Release -j 4 --target StainedGlass_All MarbleDrums_All RenderTest
+        run: cmake --build build --config Release -j 4 --target StainedGlass_All MarbleDrums_All RenderTest SoundCheck
 
       - name: Sound test (renders every preset and kit, checks levels and NaNs)
         run: ./build/RenderTest_artefacts/Release/RenderTest "$RUNNER_TEMP/renders"
+
+      - name: Bass join test (plays a bass line through every bass and fails if notes drop out)
+        run: ./build/SoundCheck_artefacts/Release/SoundCheck
 
       - name: Sign for local use (ad-hoc) and stage
         run: |
@@ -76,7 +79,7 @@ jobs:
           for i in $(seq 0 $((N-1))); do plutil -replace "$i.BundleIsRelocatable" -bool NO comp.plist; done
           plutil -p comp.plist
           pkgbuild --root "$ROOT" --component-plist comp.plist --identifier com.randymcfarland.stainedglass.suite \
-                   --version 4.0.0 --install-location / "$OUT/Install Synths and Drums.pkg"
+                   --version 5.0.0 --install-location / "$OUT/Install Synths and Drums.pkg"
 
       - name: Zip
         run: |
@@ -100,7 +103,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v4.0.${{ github.run_number }}"
+          TAG="v5.0.${{ github.run_number }}"
           gh release create "$TAG" "$RUNNER_TEMP/Synths-and-Drums-mac.zip" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
             --title "Synths and Drums $TAG" --notes-file INSTALL.md

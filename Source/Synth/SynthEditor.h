@@ -69,6 +69,7 @@ private:
                 ampEnv { "Volume envelope: loudness over each note", ui::colours::amber },
                 lfo { "Wobble: moves in time with your tempo", ui::colours::teal },
                 character { "Character", ui::colours::violet },
+                mixSec { "Fit in the mix", ui::colours::amber },
                 fx { "Effects", ui::colours::magenta, 11 };
 
     // Strings and arp

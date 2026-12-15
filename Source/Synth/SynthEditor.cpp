@@ -172,7 +172,7 @@ StainedGlassEditor::StainedGlassEditor (StainedGlassProcessor& p)
     setLookAndFeel (&lnf);
     auto& s = proc.apvts;
     const ui::HoverFn hover = [this] (const juce::String& n, const juce::String& h) { showHelp (n, h); };
-    for (auto* sec : { &quickTone, &quickMotion, &oscA, &oscB, &body, &filter, &fenv, &ampEnv, &lfo, &character, &fx, &stringSec, &arpSec, &shimmerSec })
+    for (auto* sec : { &quickTone, &quickMotion, &oscA, &oscB, &body, &filter, &fenv, &ampEnv, &lfo, &character, &mixSec, &fx, &stringSec, &arpSec, &shimmerSec })
         sec->hover = hover;
 
     // ---------------- Simple view: the handful of controls that change the most
@@ -264,6 +264,11 @@ StainedGlassEditor::StainedGlassEditor (StainedGlassProcessor& p)
     character.add (s, "fm_amount", "FM Growl", "Lets Oscillator 2 bend Oscillator 1. A little adds bell tones, a lot makes metallic growls.");
     character.add (s, "lofi_wobble", "Tape Wobble", "Pitch drift and softened highs, like an old cassette.");
 
+    mixSec.add (s, "connect", "Connect", "In One Note mode, joins notes that have a small gap between them, so a bass line slides and flows instead of stopping on every note. Repeated notes still get a soft re-attack.");
+    mixSec.add (s, "low_cut", "Low Cut", "Removes the lowest notes' rumble so chords, pads and leads leave room for the bass and kick.");
+    mixSec.add (s, "low_mono", "Mono Lows", "Everything below this point sits in the centre, like the low end of a finished mix. Keeps bass solid on any speaker.");
+    mixSec.add (s, "fx_glue", "Glue", "Evens out the level from note to note and catches peaks, so the sound stays steady and polished.");
+
     fx.add (s, "fx_drive", "Grit", "Adds distortion. A little warms it up; a lot makes it buzz and growl.");
     fx.add (s, "fx_drive_type", "Grit Style", "Warm is smooth. Hard clip is buzzy. Fold is metallic growl. Crush is lo-fi and crunchy.");
     fx.add (s, "fx_tilt", "Warm / Icy", "Left is warmer and darker, right is icier and brighter.");
@@ -276,7 +281,7 @@ StainedGlassEditor::StainedGlassEditor (StainedGlassProcessor& p)
     fx.add (s, "fx_pump", "Pump", "Ducks on every beat, like sidechain to a kick.");
     fx.add (s, "master_vol", "Volume", "Overall output level.");
 
-    for (auto* sec : { &quickTone, &quickMotion, &oscA, &oscB, &body, &filter, &fenv, &ampEnv, &lfo, &character, &fx, &stringSec, &arpSec, &shimmerSec })
+    for (auto* sec : { &quickTone, &quickMotion, &oscA, &oscB, &body, &filter, &fenv, &ampEnv, &lfo, &character, &mixSec, &fx, &stringSec, &arpSec, &shimmerSec })
         addChildComponent (*sec);
 
     for (auto* tab : { &simpleTab, &allTab, &extraTab })
@@ -328,7 +333,7 @@ void StainedGlassEditor::setPage (int newPage)
     extraTab.setToggleState (page == 2, juce::dontSendNotification);
     quickTone.setVisible (page == 0);
     quickMotion.setVisible (page == 0);
-    for (auto* sec : { &oscA, &oscB, &body, &filter, &fenv, &ampEnv, &lfo, &character, &fx })
+    for (auto* sec : { &oscA, &oscB, &body, &filter, &fenv, &ampEnv, &lfo, &character, &mixSec, &fx })
         sec->setVisible (page == 1);
     for (auto* sec : { &stringSec, &arpSec, &shimmerSec })
         sec->setVisible (page == 2);
@@ -492,7 +497,7 @@ void StainedGlassEditor::resized()
     };
     place (row1, oscA, 350); place (row1, oscB, 385); body.setBounds (row1);
     place (row2, filter, 400); place (row2, fenv, 330); ampEnv.setBounds (row2);
-    place (row3, lfo, 520); character.setBounds (row3);
+    place (row3, lfo, 440); place (row3, character, 300); mixSec.setBounds (row3);
     fx.setBounds (row4);
 }
 } // namespace sg
