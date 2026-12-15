@@ -1,0 +1,98 @@
+name: Build Vocal Chain
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - "Source/Vocal/**"
+      - "Source/Common/**"
+      - "tests/VocalTest.cpp"
+      - "CMakeLists.txt"
+      - "INSTALL-Vocal.md"
+      - ".github/workflows/build-vocal.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: "Configure (universal: Apple Silicon + Intel, macOS 11+)"
+        run: >
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+          -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+
+      - name: Build
+        run: cmake --build build --config Release -j 4 --target VocalChain_All VocalTest
+
+      - name: Sound test (every preset at three recording levels, level match, de-esser, latency, layouts)
+        run: ./build/VocalTest_artefacts/Release/VocalTest "$RUNNER_TEMP/vocal-renders"
+
+      - name: Sign for local use (ad-hoc) and stage
+        run: |
+          set -e
+          OUT="$RUNNER_TEMP/Vocal Chain"
+          mkdir -p "$OUT/VST3" "$OUT/Audio Units"
+          A="build/VocalChain_artefacts/Release"
+          cp -R "$A/VST3/"*.vst3 "$OUT/VST3/"
+          cp -R "$A/AU/"*.component "$OUT/Audio Units/"
+          find "$OUT" -maxdepth 2 \( -name "*.vst3" -o -name "*.component" \) -exec codesign --force --deep --sign - {} \;
+          cp INSTALL-Vocal.md "$OUT/INSTALL.md"
+          lipo -info "$OUT/VST3/Vocal Chain.vst3/Contents/MacOS/Vocal Chain"
+          echo "OUT=$OUT" >> "$GITHUB_ENV"
+
+      - name: Validate the Audio Unit with Apple's auval
+        run: |
+          set -e
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R "$OUT/Audio Units/"*.component ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar || true
+          sleep 3
+          auval -v aufx Vocl Rmcf
+
+      - name: Validate the VST3 with pluginval
+        run: |
+          set -e
+          curl -sSL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_macOS.zip
+          unzip -q pluginval.zip
+          pluginval.app/Contents/MacOS/pluginval --strictness-level 7 --validate-in-process --skip-gui-tests --timeout-ms 300000 "$OUT/VST3/Vocal Chain.vst3"
+
+      - name: Build installer package
+        run: |
+          set -e
+          ROOT="$RUNNER_TEMP/pkgroot"
+          mkdir -p "$ROOT/Library/Audio/Plug-Ins/VST3" "$ROOT/Library/Audio/Plug-Ins/Components"
+          cp -R "$OUT/VST3/"*.vst3 "$ROOT/Library/Audio/Plug-Ins/VST3/"
+          cp -R "$OUT/Audio Units/"*.component "$ROOT/Library/Audio/Plug-Ins/Components/"
+          pkgbuild --analyze --root "$ROOT" comp.plist
+          N=$(/usr/libexec/PlistBuddy -c "Print" comp.plist | grep -c "RootRelativeBundlePath")
+          for i in $(seq 0 $((N-1))); do plutil -replace "$i.BundleIsRelocatable" -bool NO comp.plist; done
+          pkgbuild --root "$ROOT" --component-plist comp.plist --identifier com.randymcfarland.vocalchain \
+                   --version 1.0.0 --install-location / "$OUT/Install Vocal Chain.pkg"
+
+      - name: Zip
+        run: |
+          cd "$RUNNER_TEMP"
+          ditto -c -k --sequesterRsrc --keepParent "Vocal Chain" Vocal-Chain-mac.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Vocal-Chain-mac
+          path: ${{ runner.temp }}/Vocal-Chain-mac.zip
+          retention-days: 90
+
+      - name: Publish the download to this repo's Releases page
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="vocal-v1.0.${{ github.run_number }}"
+          gh release create "$TAG" "$RUNNER_TEMP/Vocal-Chain-mac.zip" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
+            --title "Vocal Chain $TAG" --notes-file INSTALL-Vocal.md

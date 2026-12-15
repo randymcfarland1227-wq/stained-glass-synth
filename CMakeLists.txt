@@ -78,3 +78,41 @@ if(SG_BUILD_TESTS)
     target_link_libraries(SoundCheck PRIVATE juce::juce_audio_utils juce::juce_dsp
         PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
 endif()
+
+# ---- Vocal Chain: an audio effect for vocals (VST3 + AU)
+set(VC_FORMATS VST3)
+if(APPLE)
+    list(APPEND VC_FORMATS AU)
+endif()
+juce_add_plugin(VocalChain
+    COMPANY_NAME "Randy McFarland"
+    BUNDLE_ID com.randymcfarland.vocalchain
+    IS_SYNTH FALSE
+    NEEDS_MIDI_INPUT FALSE
+    NEEDS_MIDI_OUTPUT FALSE
+    IS_MIDI_EFFECT FALSE
+    EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+    COPY_PLUGIN_AFTER_BUILD FALSE
+    PLUGIN_MANUFACTURER_CODE Rmcf
+    PLUGIN_CODE Vocl
+    FORMATS ${VC_FORMATS}
+    PRODUCT_NAME "Vocal Chain"
+    PLUGIN_NAME "Vocal Chain"
+    DESCRIPTION "Vocal Chain by Randy McFarland"
+    VST3_CATEGORIES Fx Dynamics EQ
+    AU_MAIN_TYPE kAudioUnitType_Effect)
+target_include_directories(VocalChain PRIVATE Source)
+target_compile_definitions(VocalChain PUBLIC ${SG_COMMON_DEFS})
+target_sources(VocalChain PRIVATE Source/Vocal/VocalProcessor.cpp Source/Vocal/VocalEditor.cpp)
+target_link_libraries(VocalChain
+    PRIVATE juce::juce_audio_utils juce::juce_dsp
+    PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
+
+if(SG_BUILD_TESTS)
+    juce_add_console_app(VocalTest PRODUCT_NAME "VocalTest")
+    target_sources(VocalTest PRIVATE tests/VocalTest.cpp Source/Vocal/VocalProcessor.cpp Source/Vocal/VocalEditor.cpp)
+    target_include_directories(VocalTest PRIVATE Source)
+    target_compile_definitions(VocalTest PRIVATE VC_NO_PLUGIN_ENTRY=1 JUCE_MODAL_LOOPS_PERMITTED=1 ${SG_COMMON_DEFS})
+    target_link_libraries(VocalTest PRIVATE juce::juce_audio_utils juce::juce_dsp juce::juce_audio_formats
+        PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+endif()

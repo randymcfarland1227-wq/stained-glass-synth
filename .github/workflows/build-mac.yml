@@ -3,6 +3,14 @@ name: Build Mac plugins
 on:
   push:
     branches: [ main ]
+    # Only rebuild Synths and Drums when their own files change (Vocal Chain has its own workflow).
+    paths:
+      - "Source/Synth/**"
+      - "Source/Drums/**"
+      - "Source/Common/**"
+      - "tests/RenderTest.cpp"
+      - "tests/SoundCheck.cpp"
+      - "INSTALL.md"
   workflow_dispatch:
 
 permissions:
