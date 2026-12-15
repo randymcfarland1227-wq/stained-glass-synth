@@ -1,4 +1,4 @@
-# Installing Synths and Drums on your Mac (version 3)
+# Installing Synths and Drums on your Mac (version 4)
 
 Inside this folder:
 
@@ -34,23 +34,33 @@ sudo xattr -dr com.apple.quarantine /Library/Audio/Plug-Ins/VST3/"Stained Glass.
 
 ## Quick guide: Synths
 
-- **Picking sounds:** the **Sounds** box sits right next to the keyboard. Click a type (Bass, Lead, Pluck, Pad, Chords, Keys, Shimmer & FX), then click a sound or use **Previous / Next**. With **Play when chosen** on, each sound plays a short phrase as soon as you pick it.
-- **Simple** shows the 16 controls that change the most. **All controls** shows everything, grouped by what it changes.
+- **Picking sounds:** the **Sounds** box sits right next to the keyboard. Click a type (Bass, Lead, Pluck, Guitar, Pad, Chords, Keys, Arp, Shimmer & FX), then click a sound or use **Previous / Next**. With **Play when chosen** on, each sound plays a short phrase as soon as you pick it.
+- **Simple** shows the 16 controls that change the most. **All controls** shows everything, grouped by what it changes. **Strings & arp** holds the new guitar, strum, arpeggiator and shimmer controls.
 - Point at any control and the line above the keyboard tells you what it does. Double-click a knob to reset it.
-- Wobble, Echo and Pump lock to your Ableton tempo.
+- Wobble, Echo, Pump and the arpeggiator lock to your Ableton tempo.
 - Ableton program changes (MIDI program 0, 1, 2...) also switch sounds, in list order.
 
-Sounds by type:
+**Strings & arp page:**
+
+- **Plucked string:** a real plucked-string model (the guitar sounds use it). **Brightness** is pick vs. fingers, **Ring time** is how long notes sustain, **Pick position** moves from a round neck tone to a thin bridge tone.
+- **Strum:** play a chord and the notes come in one after another, low to high, like a guitar strum. Turn it up for a slower strum.
+- **Amp:** choose **Guitar amp** (crunch) or **Fuzz pedal**, then set **Drive**.
+- **Arpeggiator:** hold a chord and it plays the notes in turn. Pick a **Pattern** (Up, Down, Up and down, Random, As played), a **Rate** (1/4 to 1/32, with triplets), how many **Octaves** it climbs and **Note length**. Set Pattern to Off to play normally.
+- **Shimmer:** an octave-up reverb that builds a glittering halo above what you play.
+
+Sounds by type (new in version 4 are marked *):
 
 | Type | Sounds |
 |---|---|
-| Bass | Velvet Sub Bass, Titan Growl, Riddim Wobble, Hold On Reese, Sojourn Buzz Bass, Marble Growl Bass |
-| Lead | Sojourn Lead, Flume Vox Lead, Nocturne Lead, Glide Saw Lead |
-| Pluck | Icy Pluck, Flume Pitch Pluck, Kawaii Pluck |
-| Pad | Angel Pad, Flume Shimmer Pad, Tape Haze Pad |
-| Chords | Stained Glass Chords, Wobble Chords, Wonky Chords, Chrome Supersaw |
-| Keys | Dusty Keys, Tape Keys, Glass Bell |
-| Shimmer & FX | Glitter Shimmer, Vowel Chops, Riser Sweep |
+| Bass | Velvet Sub Bass, Titan Growl, Riddim Wobble, Hold On Reese, Sojourn Buzz Bass, Marble Growl Bass, Festival Reese*, Future Saw Bass*, Big Room Donk*, Electro Fuzz Bass*, 808 Glide*, Yoi Talk Bass* |
+| Lead | Sojourn Lead, Flume Vox Lead, Nocturne Lead, Glide Saw Lead, Euphoric Trance Lead*, Anthem Supersaw Lead*, Kawaii Chip Lead*, Whistle Lead*, Hyperpop Lead*, Shimmer Vox Lead* |
+| Pluck | Icy Pluck, Flume Pitch Pluck, Kawaii Pluck, Glass Harp Pluck*, Koto Pluck*, Soft Mallet*, Trance Pluck*, Saw Stab Pluck*, Music Box*, Bubble Pluck* |
+| Guitar | Clean Electric*, Crunch Rhythm*, Power Chord Distortion*, Screaming Lead Guitar*, Nylon Acoustic*, Steel Acoustic Strum*, Ambient Shimmer Guitar*, Finger Bass Guitar* |
+| Pad | Angel Pad, Flume Shimmer Pad, Tape Haze Pad, Euphoria Pad*, Glitter Pad*, Heaven Shimmer Pad*, Warm Analog Pad*, Choir Vowel Pad* |
+| Chords | Stained Glass Chords, Wobble Chords, Wonky Chords, Chrome Supersaw, Euphoric Supersaw Chords*, Festival Stab Chords*, Scoop Chords*, House Organ Stab*, Garage Chord Stab*, Sparkle Chords* |
+| Keys | Dusty Keys, Tape Keys, Glass Bell, Rhodes Keys*, House Piano*, Felt Piano*, Glass Celeste* |
+| Arp | Euphoric Trance Arp*, Glitter Arp*, Night Drive Arp*, Harp Cascade*, Bubble Arp*, House Stab Arp* (hold a chord) |
+| Shimmer & FX | Glitter Shimmer, Vowel Chops, Riser Sweep, Shimmer Swell*, Sparkle Bells*, Laser Zap*, Euphoric Build* |
 
 ## Quick guide: Drums
 

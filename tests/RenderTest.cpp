@@ -140,17 +140,22 @@ int main (int argc, char** argv)
             if (mono)
             {
                 const int line[] = { 36, 36, 43, 41, 39, 41, 36, 48 };
-                for (int i = 0; i < 8; ++i) addNote (ev, line[i] + (cat == "Lead" ? 36 : 0), i * 0.5, 0.55);
+                for (int i = 0; i < 8; ++i) addNote (ev, line[i] + (cat == "Lead" ? 36 : cat == "Guitar" ? 24 : 0), i * 0.5, 0.55);
             }
             else if (cat == "Pluck" || synth.getProgramName (p) == "Glitter Shimmer")
             {
                 const int arp[] { 60, 64, 67, 71, 72, 71, 67, 64 };
                 for (int i = 0; i < 8; ++i) addNote (ev, arp[i], i * 0.25, 0.2);
             }
+            else if (cat == "Guitar")
+            {
+                for (int hit = 0; hit < 4; ++hit)
+                    for (int n : { 48, 55, 60, 64, 67 }) addNote (ev, n, hit * 1.0, 0.9);
+            }
             else
                 for (int n : { 60, 64, 67, 71 }) addNote (ev, n, 0.0, 4.0);
-            auto buf = render (synth, ev, 6.0);
-            auto s = stats (buf, 0, 48000 * 2);
+            auto buf = render (synth, ev, 7.0);
+            auto s = stats (buf, 0, 48000 * 3);
             auto tail = stats (buf, buf.getNumSamples() - 4800);
             std::cout << "  " << synth.getProgramName (p).paddedRight (' ', 22) << " peak " << juce::String (s.peak, 3)
                       << "  rms " << juce::String (s.rms, 4) << "  end-rms " << juce::String (tail.rms, 5) << "\n";
@@ -206,6 +211,98 @@ int main (int argc, char** argv)
             check (std::abs (loaded.apvts.getRawParameterValue ("flt_cutoff")->load() - 1234.0f) < 1.0f, "v1 project keeps its settings");
             check (loaded.apvts.getRawParameterValue ("fm_amount")->load() == 0.0f
                    && loaded.apvts.getRawParameterValue ("fx_drive_type")->load() == 0.0f, "v1 project gets default v2 controls");
+        }
+
+        // A project saved by v2/v3: no v4 controls. Strings, arp, strum and shimmer must stay off.
+        {
+            sg::StainedGlassProcessor v3;
+            v3.setCurrentProgram (findProgram (v3, "Stained Glass Chords"));
+            auto tree = v3.apvts.copyState();
+            for (auto id : { "string_level", "string_bright", "string_sustain", "string_pick", "strum",
+                             "arp_mode", "arp_rate", "arp_octaves", "arp_gate", "fx_shimmer" })
+                tree.removeChild (tree.getChildWithProperty ("id", id), nullptr);
+            juce::MemoryBlock old; v3.copyXmlToBinary (*tree.createXml(), old);
+            sg::StainedGlassProcessor loaded; loaded.setCurrentProgram (findProgram (loaded, "Harp Cascade"));
+            loaded.setStateInformation (old.getData(), (int) old.getSize());
+            check (loaded.getProgramName (loaded.getCurrentProgram()) == "Stained Glass Chords", "v3 project keeps its sound");
+            auto val = [&] (const char* id) { return loaded.apvts.getRawParameterValue (id)->load(); };
+            check (val ("string_level") == 0.0f && val ("arp_mode") == 0.0f && val ("strum") == 0.0f && val ("fx_shimmer") == 0.0f,
+                   "v3 project gets v4 controls switched off");
+            // and it sounds exactly like a fresh copy of that sound
+            sg::StainedGlassProcessor fresh; fresh.setCurrentProgram (findProgram (fresh, "Stained Glass Chords"));
+            std::vector<Event> ev; for (int n : { 60, 64, 67 }) addNote (ev, n, 0.0, 1.0);
+            auto a = render (loaded, ev, 1.5), b = render (fresh, ev, 1.5);
+            check (std::abs (stats (a).rms - stats (b).rms) < 0.02f * stats (b).rms + 1.0e-4f, "v3 project sounds the same");
+        }
+
+        // Plucked string is in tune: estimate the pitch of A2 and A4 from autocorrelation.
+        {
+            std::cout << "== String tuning\n";
+            for (int note : { 45, 57, 69, 81 })
+            {
+                sg::StainedGlassProcessor g; g.setCurrentProgram (findProgram (g, "Nylon Acoustic"));
+                g.apvts.getParameter ("fx_space_mix")->setValueNotifyingHost (0.0f);
+                std::vector<Event> ev; addNote (ev, note, 0.0, 2.0);
+                auto buf = render (g, ev, 1.0);
+                const int start = 12000, len = 16384;
+                const float* x = buf.getReadPointer (0);
+                const double expect = 440.0 * std::pow (2.0, (note - 69) / 12.0);
+                const int lo = (int) (48000.0 / (expect * 1.5)), hi = (int) (48000.0 / (expect / 1.5));
+                double bestV = -1e9; int best = lo;
+                for (int lag = lo; lag <= hi; ++lag)
+                {
+                    double acc = 0; for (int i = 0; i < len; ++i) acc += (double) x[start + i] * x[start + i + lag];
+                    if (acc > bestV) { bestV = acc; best = lag; }
+                }
+                // parabolic refine
+                auto ac = [&] (int lag) { double a = 0; for (int i = 0; i < len; ++i) a += (double) x[start + i] * x[start + i + lag]; return a; };
+                const double y0 = ac (best - 1), y1 = ac (best), y2 = ac (best + 1);
+                const double shift = 0.5 * (y0 - y2) / (y0 - 2 * y1 + y2);
+                const double hz = 48000.0 / (best + shift);
+                const double cents = 1200.0 * std::log2 (hz / expect);
+                std::cout << "  note " << note << ": " << juce::String (hz, 2) << " Hz (" << juce::String (cents, 1) << " cents)\n";
+                check (std::abs (cents) < 8.0, "string note " + juce::String (note) + " out of tune");
+            }
+        }
+
+        // Arpeggiator: holding a chord gives one note per sixteenth, on the beat grid, and stops when released.
+        {
+            std::cout << "== Arpeggiator\n";
+            sg::StainedGlassProcessor a; a.setCurrentProgram (findProgram (a, "Night Drive Arp"));
+            for (auto id : { "fx_delay_mix", "fx_space_mix", "fx_chorus" }) a.apvts.getParameter (id)->setValueNotifyingHost (0.0f);
+            std::vector<Event> ev; for (int n : { 60, 64, 67 }) addNote (ev, n, 0.0, 4.0);
+            const double bpm = 120.0;
+            auto buf = render (a, ev, 3.0, 48000.0, 512, bpm);
+            // onset detection on 2 ms frames
+            const int fr = 96; int onsets = 0; float prev = 0.0f; int lastOnset = -1000;
+            std::vector<int> onsetFrames;
+            for (int f = 0; f < 96000 / fr; ++f)
+            {
+                float e = 0; for (int i = 0; i < fr; ++i) e = std::max (e, std::abs (buf.getSample (0, f * fr + i)));
+                if (e > 0.02f && e > prev * 2.5f && f - lastOnset > 20) { ++onsets; lastOnset = f; onsetFrames.push_back (f); }
+                prev = std::max (e, prev * 0.9f);
+            }
+            std::cout << "  " << onsets << " notes in 2 seconds (expect 16)\n";
+            check (onsets >= 14 && onsets <= 18, "arp note count " + juce::String (onsets));
+            auto after = stats (buf, 48000 * 2 + 24000, 24000);
+            check (after.rms < 0.003f, "arp stops when keys are released");
+            sg::StainedGlassProcessor u; u.setCurrentProgram (findProgram (u, "Euphoric Trance Arp"));
+            auto ub = render (u, ev, 3.0, 44100.0, 333, 128.0, true);
+            check (stats (ub).finite && stats (ub).peak < 1.2f, "arp with odd block sizes");
+        }
+
+        // Strum: the top note of a chord starts later than the bottom note.
+        {
+            sg::StainedGlassProcessor g; g.setCurrentProgram (findProgram (g, "Steel Acoustic Strum"));
+            g.apvts.getParameter ("fx_space_mix")->setValueNotifyingHost (0.0f);
+            std::vector<Event> ev; for (int n : { 40, 47, 52, 56, 59, 64 }) addNote (ev, n, 0.0, 1.0);
+            auto buf = render (g, ev, 0.5);
+            int first = -1; for (int i = 0; i < buf.getNumSamples() && first < 0; ++i) if (std::abs (buf.getSample (0, i)) > 0.01f) first = i;
+            // energy keeps arriving for about 5 strum steps
+            const float early = stats (buf, 0, 2400).rms, later = stats (buf, 6000, 2400).rms;
+            std::cout << "== Strum: first sound at " << first << " samples, early rms " << early << ", later rms " << later << "\n";
+            check (first >= 0 && first < 200, "strum starts straight away");
+            check (later > early * 0.8f, "strum spreads the chord out");
         }
     }
 
@@ -398,6 +495,11 @@ int main (int argc, char** argv)
             {
                 se->setAdvanced (true);
                 snap ("ui_synths_all.png");
+                synth.setCurrentProgram (findProgram (synth, "Clean Electric"));
+                se->setPage (2);
+                snap ("ui_synths_strings.png");
+                se->setPage (0);
+                snap ("ui_synths_guitar.png");
             }
         }
         {

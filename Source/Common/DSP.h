@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdint>
 #include <algorithm>
+#include <vector>
 
 namespace sg
 {
@@ -34,7 +35,7 @@ inline float polyBlep (float t, float dt)
     return 0.0f;
 }
 
-enum class Wave { Saw = 0, Square, Triangle, Sine };
+enum class Wave { Saw = 0, Square, Triangle, Sine, Pulse, Organ };
 
 struct Osc
 {
@@ -76,6 +77,21 @@ struct Osc
             case Wave::Sine:
                 out = std::sin (kTwoPi * phase);
                 break;
+            case Wave::Pulse:   // thin 25% pulse: nasal, chiptune-bright
+            {
+                out = phase < 0.25f ? 1.0f : -0.333f;
+                out += polyBlep (phase, dt) * 0.667f;
+                float t2 = phase + 0.75f; if (t2 >= 1.0f) t2 -= 1.0f;
+                out -= polyBlep (t2, dt) * 0.667f;
+                break;
+            }
+            case Wave::Organ:   // sine with soft octave and twelfth: rounded, hollow
+            {
+                const float w = kTwoPi * phase;
+                out = 0.62f * std::sin (w) + 0.3f * (dt < 0.2f ? std::sin (2.0f * w) : 0.0f)
+                    + 0.18f * (dt < 0.13f ? std::sin (3.0f * w) : 0.0f);
+                break;
+            }
         }
         return out;
     }
@@ -201,6 +217,137 @@ struct Clock
     double ppqAt (int sampleOffset, double sampleRate) const
     {
         return blockStartPpq + (double) sampleOffset * bpm / (60.0 * sampleRate);
+    }
+};
+// Karplus-Strong plucked string: a tuned delay loop with a damping filter.
+// The delay buffer is owned by the voice and sized in prepare().
+struct PluckString
+{
+    std::vector<float> buf;
+    int write = 0;
+    float apState = 0.0f, apIn = 0.0f, lpPrev = 0.0f, dcX = 0.0f, dcY = 0.0f;
+    float loopGain = 0.99f, damp = 0.3f, apCoef = 0.0f;
+    int   intDelay = 100;
+    // excitation
+    int   exciteLeft = 0, exciteLen = 0, pickTap = 0;
+    float exciteLp = 0.0f, exciteCoef = 0.5f, exciteAmp = 1.0f;
+    std::vector<float> exciteHist;
+    int exciteHistPos = 0;
+
+    void prepare (int maxDelay)
+    {
+        buf.assign ((size_t) maxDelay + 4, 0.0f);
+        exciteHist.assign ((size_t) maxDelay + 4, 0.0f);
+        clear();
+    }
+    void clear()
+    {
+        std::fill (buf.begin(), buf.end(), 0.0f);
+        std::fill (exciteHist.begin(), exciteHist.end(), 0.0f);
+        write = 0; apState = apIn = lpPrev = dcX = dcY = 0.0f; exciteLeft = 0; exciteHistPos = 0;
+    }
+
+    // hz: pitch. bright 0..1: pick and string brightness. sustainSec: time to fade by 60 dB.
+    void tune (float hz, float bright, float sustainSec, float sr)
+    {
+        if (buf.empty()) return;
+        damp = 0.5f - 0.47f * clampf (bright, 0.0f, 1.0f);           // two-tap loop filter weight
+        const float period = clampf (sr / std::max (hz, 10.0f), 4.0f, (float) buf.size() - 3.0f);
+        const float p = period - damp;                                  // filter adds 'damp' samples of delay
+        intDelay = std::max (2, (int) std::floor (p - 0.1f));
+        const float frac = p - (float) intDelay;                        // 0.1 .. 1.1
+        apCoef = (1.0f - frac) / (1.0f + frac);
+        loopGain = std::pow (10.0f, -3.0f / (std::max (0.05f, sustainSec) * sr / period));
+    }
+
+    // Start a pluck: a short burst of filtered noise, shaped by where on the string it was picked.
+    void pluck (float bright, float pickPos, float amp, uint32_t seed, bool fresh)
+    {
+        if (buf.empty()) return;
+        if (fresh) clear();
+        exciteLen = std::max (8, intDelay);
+        exciteLeft = exciteLen;
+        exciteCoef = 0.08f + 0.9f * clampf (bright, 0.0f, 1.0f) * clampf (bright, 0.0f, 1.0f);
+        exciteAmp = amp;
+        pickTap = std::max (1, (int) (clampf (pickPos, 0.02f, 0.5f) * (float) intDelay));
+        noise.seed (seed);
+    }
+
+    Noise noise;
+
+    inline float next()
+    {
+        if (buf.empty()) return 0.0f;
+        float in = 0.0f;
+        if (exciteLeft > 0)
+        {
+            const float n = noise.next();
+            exciteLp += exciteCoef * (n - exciteLp);
+            const float env = (float) exciteLeft / (float) exciteLen;
+            const float e = exciteLp * (0.6f + 0.4f * env) * exciteAmp;
+            // comb at the pick point removes harmonics, like plucking nearer the middle
+            const int hs = (int) exciteHist.size();
+            int rp = exciteHistPos - pickTap; if (rp < 0) rp += hs;
+            in = e - 0.9f * exciteHist[(size_t) rp];
+            exciteHist[(size_t) exciteHistPos] = e;
+            if (++exciteHistPos >= hs) exciteHistPos = 0;
+            --exciteLeft;
+        }
+        const int size = (int) buf.size();
+        int rp = write - intDelay; if (rp < 0) rp += size;
+        const float d = buf[(size_t) rp];
+        // first-order allpass for the fractional part of the delay
+        const float ap = apCoef * d + apIn - apCoef * apState;
+        apIn = d; apState = ap;
+        // two-tap low pass: higher harmonics fade faster
+        const float lp = (1.0f - damp) * ap + damp * lpPrev;
+        lpPrev = ap;
+        float fb = lp * loopGain;
+        fb = std::abs (fb) > 1.5f ? 1.5f * (fb > 0 ? 1.0f : -1.0f) : fb;
+        const float out = in + fb;     // output the newly written sample, so the pluck is heard at once
+        buf[(size_t) write] = out;
+        if (++write >= size) write = 0;
+        // DC blocker on the output
+        dcY = out - dcX + 0.995f * dcY; dcX = out;
+        return dcY;
+    }
+};
+
+// Octave-up pitch shifter (two crossfading taps) used by the shimmer reverb.
+struct OctaveUp
+{
+    std::vector<float> buf;
+    int write = 0;
+    float phase = 0.0f;
+    int window = 2048;
+
+    void prepare (double sr)
+    {
+        window = std::max (256, (int) (sr * 0.045));
+        buf.assign ((size_t) window * 2 + 8, 0.0f);
+        write = 0; phase = 0.0f;
+    }
+    inline float tap (float delay) const
+    {
+        const int size = (int) buf.size();
+        float rp = (float) write - delay;
+        while (rp < 0) rp += (float) size;
+        const int i0 = (int) rp, i1 = (i0 + 1) % size;
+        const float f = rp - (float) i0;
+        return buf[(size_t) i0] + f * (buf[(size_t) i1] - buf[(size_t) i0]);
+    }
+    inline float process (float x)
+    {
+        if (buf.empty()) return 0.0f;
+        buf[(size_t) write] = x;
+        // delay shrinks one sample per sample, so the read head runs at twice speed: one octave up
+        const float w = (float) window;
+        float p2 = phase + 0.5f; if (p2 >= 1.0f) p2 -= 1.0f;
+        const float y = tap (2.0f + w * (1.0f - phase)) * std::sin (kPi * phase)
+                      + tap (2.0f + w * (1.0f - p2)) * std::sin (kPi * p2);
+        phase += 1.0f / w; if (phase >= 1.0f) phase -= 1.0f;
+        if (++write >= (int) buf.size()) write = 0;
+        return y;
     }
 };
 } // namespace sg

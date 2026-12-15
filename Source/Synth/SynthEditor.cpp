@@ -15,6 +15,9 @@ juce::Colour categoryColour (const juce::String& c)
     if (c == "Pad")    return ui::colours::violet;
     if (c == "Chords") return ui::colours::ice;
     if (c == "Keys")   return ui::colours::rose;
+    if (c == "Guitar") return ui::colours::amber.interpolatedWith (ui::colours::rose, 0.5f);
+    if (c == "Arp")    return ui::colours::teal.interpolatedWith (ui::colours::ice, 0.5f);
+    if (c == "Shimmer & FX") return ui::colours::violet.interpolatedWith (ui::colours::ice, 0.6f);
     return ui::colours::dim;
 }
 } // namespace
@@ -140,7 +143,7 @@ void SoundBrowser::resized()
 {
     auto area = getLocalBounds().reduced (10, 8);
     area.removeFromTop (22);
-    const int perRow = 4;
+    const int perRow = 5;
     const int bw = area.getWidth() / perRow;
     for (int row = 0; row < 2; ++row)
     {
@@ -169,7 +172,7 @@ StainedGlassEditor::StainedGlassEditor (StainedGlassProcessor& p)
     setLookAndFeel (&lnf);
     auto& s = proc.apvts;
     const ui::HoverFn hover = [this] (const juce::String& n, const juce::String& h) { showHelp (n, h); };
-    for (auto* sec : { &quickTone, &quickMotion, &oscA, &oscB, &body, &filter, &fenv, &ampEnv, &lfo, &character, &fx })
+    for (auto* sec : { &quickTone, &quickMotion, &oscA, &oscB, &body, &filter, &fenv, &ampEnv, &lfo, &character, &fx, &stringSec, &arpSec, &shimmerSec })
         sec->hover = hover;
 
     // ---------------- Simple view: the handful of controls that change the most
@@ -190,6 +193,25 @@ StainedGlassEditor::StainedGlassEditor (StainedGlassProcessor& p)
     quickMotion.add (s, "fx_space_mix", "Space", "How much reverb. Higher puts the sound in a bigger room.");
     quickMotion.add (s, "fx_delay_mix", "Echo", "How loud the tempo-synced echoes are.");
     quickMotion.add (s, "master_vol", "Volume", "Overall output level of this instrument.");
+
+    // ---------------- Strings and arp
+    stringSec.add (s, "string_level", "String", "Adds a real plucked string under the sound: guitar, harp or piano-like. Turn the oscillators down for a pure string.");
+    stringSec.add (s, "string_bright", "Brightness", "How bright the pluck is. Low is soft nylon or a muted piano, high is a twangy steel string.");
+    stringSec.add (s, "string_sustain", "Ring", "How long the string keeps ringing while you hold the key.");
+    stringSec.add (s, "string_pick", "Pick Spot", "Where the string is picked. Near the end is thin and twangy, near the middle is round and hollow.");
+    stringSec.add (s, "strum", "Strum", "Plays the notes of a chord one after another, low to high, like a strum. Turn up for a slower strum.");
+    stringSec.add (s, "fx_drive_type", "Amp", "Pick Guitar amp or Fuzz pedal for electric guitar. Grit sets how hard the amp is pushed.");
+    stringSec.add (s, "fx_drive", "Grit", "How hard the amp or distortion is pushed.");
+
+    arpSec.add (s, "arp_mode", "Pattern", "Off plays normally. Up, Down and Up and down climb through the notes you hold. Random scatters them. As played follows the order you pressed them.");
+    arpSec.add (s, "arp_rate", "Speed", "How fast the pattern moves, locked to your Ableton tempo. 1/16 is the classic trance speed.");
+    arpSec.add (s, "arp_octaves", "Octaves", "How many octaves the pattern climbs through.");
+    arpSec.add (s, "arp_gate", "Note Length", "How long each arp note lasts. Short is choppy and bouncy, long is smooth and legato.");
+
+    shimmerSec.add (s, "fx_shimmer", "Shimmer", "Adds a big reverb that keeps rising an octave above your sound. Glittery, heavenly and euphoric.");
+    shimmerSec.add (s, "fx_space_size", "Room Size", "How big the normal reverb room is.");
+    shimmerSec.add (s, "fx_space_mix", "Space", "How much normal reverb.");
+    shimmerSec.add (s, "fx_delay_mix", "Echo", "How loud the tempo-synced echoes are.");
 
     // ---------------- All controls
     for (auto* sec : { &oscA, &oscB })
@@ -254,18 +276,20 @@ StainedGlassEditor::StainedGlassEditor (StainedGlassProcessor& p)
     fx.add (s, "fx_pump", "Pump", "Ducks on every beat, like sidechain to a kick.");
     fx.add (s, "master_vol", "Volume", "Overall output level.");
 
-    for (auto* sec : { &quickTone, &quickMotion, &oscA, &oscB, &body, &filter, &fenv, &ampEnv, &lfo, &character, &fx })
+    for (auto* sec : { &quickTone, &quickMotion, &oscA, &oscB, &body, &filter, &fenv, &ampEnv, &lfo, &character, &fx, &stringSec, &arpSec, &shimmerSec })
         addChildComponent (*sec);
 
-    for (auto* tab : { &simpleTab, &allTab })
+    for (auto* tab : { &simpleTab, &allTab, &extraTab })
     {
         tab->setColour (juce::TextButton::buttonOnColourId, ui::colours::teal.withAlpha (0.5f));
         addAndMakeVisible (*tab);
     }
     simpleTab.setTooltip ("The main controls only.");
     allTab.setTooltip ("Every control, grouped by what it changes.");
-    simpleTab.onClick = [this] { setAdvanced (false); };
-    allTab.onClick = [this] { setAdvanced (true); };
+    extraTab.setTooltip ("Guitar and harp strings, strum, arpeggiator and shimmer.");
+    simpleTab.onClick = [this] { setPage (0); };
+    allTab.onClick = [this] { setPage (1); };
+    extraTab.onClick = [this] { setPage (2); };
 
     helpName.setFont (juce::Font (juce::FontOptions (14.0f, juce::Font::bold)));
     helpName.setColour (juce::Label::textColourId, ui::colours::teal);
@@ -283,7 +307,7 @@ StainedGlassEditor::StainedGlassEditor (StainedGlassProcessor& p)
     keyboard.setColour (juce::MidiKeyboardComponent::keyDownOverlayColourId, ui::colours::teal.withAlpha (0.6f));
     addAndMakeVisible (keyboard);
 
-    setAdvanced (false);
+    setPage (0);
     setSize (1100, 880);
     shownProgram = proc.getCurrentProgram();
     startTimerHz (30);
@@ -296,15 +320,18 @@ StainedGlassEditor::~StainedGlassEditor()
     setLookAndFeel (nullptr);
 }
 
-void StainedGlassEditor::setAdvanced (bool adv)
+void StainedGlassEditor::setPage (int newPage)
 {
-    advanced = adv;
-    simpleTab.setToggleState (! adv, juce::dontSendNotification);
-    allTab.setToggleState (adv, juce::dontSendNotification);
-    quickTone.setVisible (! adv);
-    quickMotion.setVisible (! adv);
+    page = juce::jlimit (0, 2, newPage);
+    simpleTab.setToggleState (page == 0, juce::dontSendNotification);
+    allTab.setToggleState (page == 1, juce::dontSendNotification);
+    extraTab.setToggleState (page == 2, juce::dontSendNotification);
+    quickTone.setVisible (page == 0);
+    quickMotion.setVisible (page == 0);
     for (auto* sec : { &oscA, &oscB, &body, &filter, &fenv, &ampEnv, &lfo, &character, &fx })
-        sec->setVisible (adv);
+        sec->setVisible (page == 1);
+    for (auto* sec : { &stringSec, &arpSec, &shimmerSec })
+        sec->setVisible (page == 2);
     resized();
 }
 
@@ -328,6 +355,21 @@ void StainedGlassEditor::preview()
         previewNotes = { { 36, 0, t * 6 / 10 }, { 36, t * 7 / 10, t * 13 / 10 }, { 43, t * 14 / 10, t * 2 } };
     else if (c == "Lead")
         previewNotes = { { 67, 0, t / 2 }, { 70, t / 2, t }, { 72, t, t * 2 } };
+    else if (c == "Guitar" && info.name.contains ("Bass"))
+        previewNotes = { { 40, 0, t / 2 }, { 40, t * 6 / 10, t }, { 47, t * 11 / 10, t * 2 } };
+    else if (c == "Guitar" && info.name.contains ("Lead"))
+        previewNotes = { { 64, 0, t / 2 }, { 67, t / 2, t }, { 69, t, t * 2 } };
+    else if (c == "Guitar")
+    {
+        for (int hit = 0; hit < 2; ++hit)   // E minor chord, strummed twice
+            for (int n : { 40, 47, 52, 55, 59, 64 })
+                previewNotes.push_back ({ n, hit * t * 9 / 10, hit * t * 9 / 10 + t * 8 / 10 });
+    }
+    else if (c == "Arp" || info.name == "Shimmer Swell" || info.name == "Euphoric Build")
+    {
+        for (int n : { 57, 60, 64, 67 })   // A minor 7, held so the arp or swell can play
+            previewNotes.push_back ({ n, 0, t * 5 / 2 });
+    }
     else if (c == "Pluck" || info.name == "Glitter Shimmer")
     {
         const int arp[] { 60, 64, 67, 71, 72, 67 };
@@ -386,7 +428,7 @@ void StainedGlassEditor::paint (juce::Graphics& g)
     g.drawText (info.name, x + pillW + 10, 10, 420, 28, juce::Justification::centredLeft);
     g.setColour (ui::colours::dim);
     g.setFont (juce::Font (juce::FontOptions (13.0f)));
-    g.drawFittedText (info.description, x, 38, getWidth() - x - 230, 18, juce::Justification::centredLeft, 1);
+    g.drawFittedText (info.description, x, 38, getWidth() - x - 350, 18, juce::Justification::centredLeft, 1);
 
     // help bar background
     auto hb = helpText.getBounds().getUnion (helpName.getBounds()).toFloat().expanded (6.0f, 2.0f);
@@ -396,8 +438,9 @@ void StainedGlassEditor::paint (juce::Graphics& g)
 
 void StainedGlassEditor::resized()
 {
-    simpleTab.setBounds (getWidth() - 214, 16, 90, 28);
-    allTab.setBounds (getWidth() - 120, 16, 104, 28);
+    simpleTab.setBounds (getWidth() - 340, 16, 84, 28);
+    allTab.setBounds (getWidth() - 252, 16, 104, 28);
+    extraTab.setBounds (getWidth() - 144, 16, 128, 28);
 
     auto area = getLocalBounds().reduced (12);
     area.removeFromTop (54);
@@ -416,7 +459,17 @@ void StainedGlassEditor::resized()
     helpText.setBounds (help);
     area.removeFromBottom (8);
 
-    if (! advanced)
+    if (page == 2)
+    {
+        const int h = (area.getHeight() - 10) / 2;
+        stringSec.setBounds (area.removeFromTop (h));
+        area.removeFromTop (10);
+        arpSec.setBounds (area.removeFromLeft (area.getWidth() / 2 - 5));
+        area.removeFromLeft (10);
+        shimmerSec.setBounds (area);
+        return;
+    }
+    if (page == 0)
     {
         const int h = (area.getHeight() - 10) / 2;
         quickTone.setBounds (area.removeFromTop (h));

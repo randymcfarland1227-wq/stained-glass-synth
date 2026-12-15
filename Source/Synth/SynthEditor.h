@@ -42,7 +42,8 @@ public:
     ~StainedGlassEditor() override;
     void paint (juce::Graphics&) override;
     void resized() override;
-    void setAdvanced (bool);   // false = Simple view, true = All controls
+    void setAdvanced (bool adv) { setPage (adv ? 1 : 0); }   // false = Simple view, true = All controls
+    void setPage (int page);   // 0 = Simple, 1 = All controls, 2 = Strings and arp
 
 private:
     void timerCallback() override;
@@ -52,8 +53,8 @@ private:
     StainedGlassProcessor& proc;
     ui::GlassLookAndFeel lnf;
     juce::TooltipWindow tooltips { this, 900 };
-    juce::TextButton simpleTab { "Simple" }, allTab { "All controls" };
-    bool advanced = false;
+    juce::TextButton simpleTab { "Simple" }, allTab { "All controls" }, extraTab { "Strings & arp" };
+    int page = 0;
 
     // Simple view
     ui::Section quickTone { "Tone", ui::colours::magenta, 8 },
@@ -69,6 +70,11 @@ private:
                 lfo { "Wobble: moves in time with your tempo", ui::colours::teal },
                 character { "Character", ui::colours::violet },
                 fx { "Effects", ui::colours::magenta, 11 };
+
+    // Strings and arp
+    ui::Section stringSec { "Plucked string: real guitar, harp and piano tones", ui::colours::teal },
+                arpSec { "Arpeggiator: hold a chord and it plays the notes as a pattern", ui::colours::amber },
+                shimmerSec { "Shimmer: a reverb that rises an octave above your sound", ui::colours::violet };
 
     juce::Label helpName, helpText;
     SoundBrowser browser;

@@ -76,7 +76,7 @@ jobs:
           for i in $(seq 0 $((N-1))); do plutil -replace "$i.BundleIsRelocatable" -bool NO comp.plist; done
           plutil -p comp.plist
           pkgbuild --root "$ROOT" --component-plist comp.plist --identifier com.randymcfarland.stainedglass.suite \
-                   --version 3.0.0 --install-location / "$OUT/Install Synths and Drums.pkg"
+                   --version 4.0.0 --install-location / "$OUT/Install Synths and Drums.pkg"
 
       - name: Zip
         run: |
@@ -100,7 +100,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v3.0.${{ github.run_number }}"
+          TAG="v4.0.${{ github.run_number }}"
           gh release create "$TAG" "$RUNNER_TEMP/Synths-and-Drums-mac.zip" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
             --title "Synths and Drums $TAG" --notes-file INSTALL.md

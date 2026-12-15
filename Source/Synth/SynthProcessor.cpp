@@ -5,14 +5,17 @@ namespace sg
 {
 namespace
 {
-const juce::StringArray kWaves     { "Saw", "Square", "Triangle", "Sine" };
+const juce::StringArray kWaves     { "Saw", "Square", "Triangle", "Sine", "Thin pulse", "Organ" };
 const juce::StringArray kFilters   { "Low pass", "Band pass", "High pass", "Notch", "Talking (vowel)" };
 const juce::StringArray kLfoRates  { "2 bars", "1 bar", "1/2", "1/4", "1/8", "1/16", "1/4 triplet", "1/8 triplet", "1/16 triplet", "1/8 dotted" };
 const double            kLfoBeats[] { 8.0, 4.0, 2.0, 1.0, 0.5, 0.25, 2.0 / 3.0, 1.0 / 3.0, 1.0 / 6.0, 0.75 };
 const juce::StringArray kLfoShapes { "Smooth (sine)", "Triangle", "Ramp down", "Square", "Ramp up", "Random steps" };
 const juce::StringArray kDelayTimes { "1/16", "1/8", "1/8 dotted", "1/4", "1/4 dotted", "1/2" };
 const double            kDelayBeats[] { 0.25, 0.5, 0.75, 1.0, 1.5, 2.0 };
-const juce::StringArray kDriveTypes { "Warm", "Hard clip", "Fold (growl)", "Crush (lo-fi)" };
+const juce::StringArray kDriveTypes { "Warm", "Hard clip", "Fold (growl)", "Crush (lo-fi)", "Guitar amp", "Fuzz pedal" };
+const juce::StringArray kArpModes  { "Off", "Up", "Down", "Up and down", "Random", "As played" };
+const juce::StringArray kArpRates  { "1/4", "1/8", "1/8 triplet", "1/16", "1/16 triplet", "1/32" };
+const double            kArpBeats[] { 1.0, 0.5, 1.0 / 3.0, 0.25, 1.0 / 6.0, 0.125 };
 
 // Names of the v1.0 sounds in their old order, so projects saved with v1 still show the right name.
 const char* const kV1Names[] { "Stained Glass Chords", "Wobble Chords", "Angel Pad", "Icy Pluck", "Glass Bell",
@@ -288,9 +291,22 @@ const std::vector<Preset>& presets()
             { "fx_chorus", 0.3f }, { "fx_delay_time", 3 }, { "fx_delay_fb", 0.4f }, { "fx_delay_mix", 0.2f },
             { "fx_space_size", 0.9f }, { "fx_space_mix", 0.45f }, { "master_vol", -8 } } },
 
+#include "PresetsV4.inc"
         { "Init (blank)", "Blank", "A plain saw to build your own sound from scratch.", {} },
     };
-    return list;
+    // Keep sounds of the same type together (in the order of presetCategories); Blank stays last.
+    static const std::vector<Preset> sorted = []
+    {
+        auto v = list;
+        auto rank = [] (const char* c)
+        {
+            const int i = presetCategories().indexOf (juce::String (c));
+            return i < 0 ? 1000 : i;
+        };
+        std::stable_sort (v.begin(), v.end(), [&] (const Preset& a, const Preset& b) { return rank (a.category) < rank (b.category); });
+        return v;
+    }();
+    return sorted;
 }
 
 std::unique_ptr<juce::AudioParameterFloat> floatParam (const juce::String& id, const juce::String& name,
@@ -329,6 +345,8 @@ void SynthVoice::prepare (double sr)
     sampleRate = sr;
     filterL.reset(); filterR.reset(); formL.reset(); formR.reset();
     amp.kill(); fenv.kill();
+    str.prepare ((int) (sr / 12.0) + 8);   // lowest string pitch about 12 Hz
+    startDelay = 0; pluckPending = false;
 }
 
 // Talking filter: the brightness position walks through the vowels oo - oh - ah - eh - ee.
@@ -346,9 +364,11 @@ void SynthVoice::setVowel (float fc, float reso, float sr)
     formL.set (b, q, sr);   formR.set (b, q, sr);
 }
 
-void SynthVoice::start (int newNote, float vel, bool legato, const SynthParams& p, Noise& rng)
+void SynthVoice::start (int newNote, float vel, bool legato, const SynthParams& p, Noise& rng, int delaySamples)
 {
     const bool wasActive = amp.isActive();
+    startDelay = legato ? 0 : std::max (0, delaySamples);
+    if (! legato) begun = false;
     if (! (p.mono && p.glideSec > 0.0005f && note >= 0 && wasActive))
         currentNote = (float) newNote;
     targetNote = (float) newNote;
@@ -373,6 +393,10 @@ void SynthVoice::start (int newNote, float vel, bool legato, const SynthParams& 
         sub.phase = 0.0f;
         filterL.reset(); filterR.reset(); formL.reset(); formR.reset();
     }
+    // The string is plucked when the note actually begins (after any strum delay).
+    pluckPending = p.stringLevel > 0.0001f;
+    pluckFresh = ! wasActive;
+    pluckSeed = rng.state ^ (uint32_t) (newNote * 40503u + 17u);
     amp.noteOn();
     fenv.noteOn();
 }
@@ -387,7 +411,7 @@ void SynthVoice::release()
 
 void SynthVoice::kill()
 {
-    gate = false; sustained = false; note = -1;
+    gate = false; sustained = false; note = -1; startDelay = 0; pluckPending = false;
     amp.kill(); fenv.kill();
 }
 
@@ -420,6 +444,16 @@ void SynthVoice::render (float* L, float* R, int numSamples, const SynthParams& 
     if (! amp.isActive())
         return;
 
+    int i = 0;
+    if (startDelay > 0)
+    {
+        const int skip = std::min (startDelay, numSamples);
+        startDelay -= skip;
+        i = skip;
+        if (i >= numSamples) return;
+    }
+    begun = true;
+
     const float sr = (float) sampleRate;
     amp.setParams (p.aA, p.aD, p.aS, p.aR, sr);
     fenv.setParams (p.fA, p.fD, p.fS, p.fR, sr);
@@ -430,15 +464,27 @@ void SynthVoice::render (float* L, float* R, int numSamples, const SynthParams& 
     const float logCut = std::log2 (p.cutoff);
     const float pitchEnvCoef = std::exp (-3.0f / (std::max (0.002f, p.pitchEnvTime) * sr));
     const bool vowel = p.filterMode == 4;
+    const bool useString = p.stringLevel > 0.0001f;
+    const float strGain = p.stringLevel * 1.8f;
+    const float strBright = clampf (p.stringBright * (0.75f + 0.25f * velocity), 0.0f, 1.0f);
 
-    int i = 0;
     while (i < numSamples)
     {
         const int blk = std::min (16, numSamples - i);
         const float l0 = lfo[i];
 
         currentNote = targetNote + (currentNote - targetNote) * std::pow (glideCoef, (float) blk);
-        updateUnison (p, currentNote + bendSemis + l0 * p.lfoToPitch + p.pitchEnvAmt * pitchEnv);
+        const float pitchNow = currentNote + bendSemis + l0 * p.lfoToPitch + p.pitchEnvAmt * pitchEnv;
+        updateUnison (p, pitchNow);
+        if (useString)
+        {
+            str.tune (midiToHz (pitchNow), strBright, p.stringSustain, sr);
+            if (pluckPending)
+            {
+                str.pluck (strBright, p.stringPick, 1.0f, pluckSeed, pluckFresh);
+                pluckPending = false;
+            }
+        }
         pitchEnv *= std::pow (pitchEnvCoef, (float) blk);
         const float fmIdx = 1.5f * clampf (p.fmAmount + p.lfoToFm * (l0 + 1.0f) * 0.5f, 0.0f, 1.0f);
         const float invB = 1.0f / (float) nB;
@@ -471,7 +517,9 @@ void SynthVoice::render (float* L, float* R, int numSamples, const SynthParams& 
                 const float s = oscA[(size_t) u].nextPM (wA, dtA[(size_t) u], pm);
                 l += s * gLA[(size_t) u]; r += s * gRA[(size_t) u];
             }
-            const float mid = sub.next (Wave::Sine, dtSub) * p.subLevel + noise.next() * p.noiseLevel * 0.5f;
+            float mid = sub.next (Wave::Sine, dtSub) * p.subLevel + noise.next() * p.noiseLevel * 0.5f;
+            if (useString)
+                mid += str.next() * strGain;
             l += mid; r += mid;
             if (vowel)
             {
@@ -565,12 +613,24 @@ juce::AudioProcessorValueTreeState::ParameterLayout StainedGlassProcessor::creat
     l.add (floatParam ("lfo_fm", "Wobble to Growl", 0, 1, 0, -1, "%", 0));
     l.add (floatParam ("lofi_wobble", "Tape Wobble", 0, 1, 0, -1, "%", 0));
     l.add (choiceParam ("fx_drive_type", "Drive Type", kDriveTypes, 0));
+
+    // v4 additions (new IDs only, appended, so older projects still load)
+    l.add (floatParam ("string_level", "Plucked String", 0, 1, 0, -1, "%", 0));
+    l.add (floatParam ("string_bright", "String Brightness", 0, 1, 0.6f, -1, "%", 0));
+    l.add (floatParam ("string_sustain", "String Ring", 0.1f, 12.0f, 3.0f, 2.0f, "s", 1));
+    l.add (floatParam ("string_pick", "Pick Position", 0.02f, 0.5f, 0.18f, -1, "", 2));
+    l.add (floatParam ("strum", "Strum", 0, 0.12f, 0, 0.03f, "s", 3));
+    l.add (choiceParam ("arp_mode", "Arpeggiator", kArpModes, 0));
+    l.add (choiceParam ("arp_rate", "Arp Speed", kArpRates, 3));
+    l.add (intParam ("arp_octaves", "Arp Octaves", 1, 4, 1));
+    l.add (floatParam ("arp_gate", "Arp Note Length", 0.1f, 1.0f, 0.6f, -1, "%", 0));
+    l.add (floatParam ("fx_shimmer", "Shimmer", 0, 1, 0, -1, "%", 0));
     return l;
 }
 
 const juce::StringArray& presetCategories()
 {
-    static const juce::StringArray cats { "Bass", "Lead", "Pluck", "Pad", "Chords", "Keys", "Shimmer & FX" };
+    static const juce::StringArray cats { "Bass", "Lead", "Pluck", "Guitar", "Pad", "Chords", "Keys", "Arp", "Shimmer & FX" };
     return cats;
 }
 
@@ -641,6 +701,26 @@ void StainedGlassProcessor::prepareToPlay (double sampleRate, int samplesPerBloc
     outGain.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (apvts.getRawParameterValue ("master_vol")->load()));
     heldNotes.clear();
     heldNotes.reserve (128);
+    strumGroup.clear(); strumGroup.reserve (kMaxVoices);
+    arpHeld.clear(); arpHeld.reserve (128); arpOrder.reserve (128 * 4);
+    arpRunning = false; arpSounding = -1;
+    blockStartSample = 0;
+
+    shimVerb.setSampleRate (sampleRate);
+    juce::Reverb::Parameters sp;
+    sp.roomSize = 0.85f; sp.damping = 0.25f; sp.wetLevel = 1.0f; sp.dryLevel = 0.0f; sp.width = 1.0f;
+    shimVerb.setParameters (sp);
+    shimVerb.reset();
+    shimShift.prepare (sampleRate);
+    shimHp.design (2, 300.0f, 0.7f, (float) sampleRate); shimHp.reset();
+    shimL.assign ((size_t) samplesPerBlock + 16, 0.0f);
+    shimR.assign ((size_t) samplesPerBlock + 16, 0.0f);
+    shimFb.assign ((size_t) samplesPerBlock + 16, 0.0f);
+    shimFbLen = 0; shimLp = 0.0f;
+    for (int c = 0; c < 2; ++c)
+    {
+        cabHp[(size_t) c].reset(); cabLp1[(size_t) c].reset(); cabLp2[(size_t) c].reset(); cabMid[(size_t) c].reset();
+    }
 }
 
 void StainedGlassProcessor::readParams()
@@ -673,6 +753,21 @@ void StainedGlassProcessor::readParams()
     p.fmAmount = v ("fm_amount"); p.lfoToFm = v ("lfo_fm");
     lofiWobble = v ("lofi_wobble");
     driveType = (int) v ("fx_drive_type");
+    p.stringLevel = v ("string_level"); p.stringBright = v ("string_bright");
+    p.stringSustain = v ("string_sustain"); p.stringPick = v ("string_pick");
+    strumSec = v ("strum");
+    const int newArp = juce::jlimit (0, 5, (int) v ("arp_mode"));
+    if (newArp != arpMode)
+    {
+        if (arpSounding >= 0) noteOff (arpSounding);
+        arpSounding = -1; arpRunning = false;
+        if (newArp == 0) arpHeld.clear();
+        arpMode = newArp;
+    }
+    arpStep = kArpBeats[juce::jlimit (0, 5, (int) v ("arp_rate"))];
+    arpOctaves = juce::jlimit (1, 4, (int) v ("arp_octaves"));
+    arpGate = v ("arp_gate");
+    shimmer = v ("fx_shimmer");
     lfoBeats = kLfoBeats[juce::jlimit (0, 9, (int) v ("lfo_rate"))];
     lfoShape = (int) v ("lfo_shape");
     pumpDepth = v ("fx_pump") * 0.9f;
@@ -737,7 +832,7 @@ void StainedGlassProcessor::fillLfo (int numSamples)
     }
 }
 
-void StainedGlassProcessor::noteOn (int note, float vel)
+void StainedGlassProcessor::noteOn (int note, float vel, bool allowStrum)
 {
     if (params.mono)
     {
@@ -770,6 +865,128 @@ void StainedGlassProcessor::noteOn (int note, float vel)
     }
     chosen->start (note, vel, false, params, rng);
     chosen->age = ++ageCounter;
+
+    // Strum: notes that land within a few milliseconds of each other become one chord,
+    // and each voice waits a little longer than the one below it.
+    if (allowStrum && strumSec > 0.0005f)
+    {
+        if (strumGroup.empty() || eventSample - strumGroupTime > (uint64_t) (0.035 * sr))
+        {
+            strumGroup.clear();
+            strumGroupTime = eventSample;
+        }
+        if ((int) strumGroup.size() < kMaxVoices)
+            strumGroup.push_back ({ note, chosen });
+        std::sort (strumGroup.begin(), strumGroup.end(), [] (auto& a, auto& b) { return a.first < b.first; });
+        const int elapsed = (int) (eventSample - strumGroupTime);
+        const float stepSamples = strumSec * (float) sr;
+        for (size_t k = 0; k < strumGroup.size(); ++k)
+        {
+            auto* v = strumGroup[k].second;
+            if (v->note == strumGroup[k].first && ! v->begun)
+                v->startDelay = std::max (0, (int) ((float) k * stepSamples) - elapsed);
+        }
+    }
+}
+
+void StainedGlassProcessor::keyDown (int note, float vel)
+{
+    if (arpMode == 0) { noteOn (note, vel); return; }
+    arpHeld.erase (std::remove_if (arpHeld.begin(), arpHeld.end(), [note] (auto& h) { return h.first == note; }), arpHeld.end());
+    if (arpHeld.size() < 128) arpHeld.push_back ({ note, vel });
+    if (! arpRunning)
+    {
+        arpRunning = true;
+        arpPos = 0;
+        arpNextPpq = clock.ppqAt ((int) (eventSample - blockStartSample), sr);   // first note plays straight away
+    }
+}
+
+void StainedGlassProcessor::keyUp (int note)
+{
+    if (arpMode == 0) { noteOff (note); return; }
+    arpHeld.erase (std::remove_if (arpHeld.begin(), arpHeld.end(), [note] (auto& h) { return h.first == note; }), arpHeld.end());
+    if (note != arpSounding)
+        noteOff (note);   // a note that was already playing before the arp was switched on
+}
+
+int StainedGlassProcessor::pickArpNote (float& vel)
+{
+    arpOrder.clear();
+    if (arpMode == 5)
+        arpOrder = arpHeld;
+    else
+    {
+        arpOrder = arpHeld;
+        std::sort (arpOrder.begin(), arpOrder.end(), [] (auto& a, auto& b) { return a.first < b.first; });
+    }
+    const size_t base = arpOrder.size();
+    for (int o = 1; o < arpOctaves; ++o)
+        for (size_t k = 0; k < base; ++k)
+            if (arpOrder[k].first + 12 * o <= 127)
+                arpOrder.push_back ({ arpOrder[k].first + 12 * o, arpOrder[k].second });
+    const int n = (int) arpOrder.size();
+    if (n == 0) return -1;
+    int idx = 0;
+    switch (arpMode)
+    {
+        case 2:  idx = n - 1 - (arpPos % n); break;
+        case 3:
+        {
+            const int cycle = n > 1 ? 2 * n - 2 : 1;
+            const int k = arpPos % cycle;
+            idx = k < n ? k : cycle - k;
+            break;
+        }
+        case 4:  idx = (int) (rng.uni() * (float) n) % n; break;
+        default: idx = arpPos % n; break;
+    }
+    ++arpPos;
+    vel = arpOrder[(size_t) idx].second;
+    return arpOrder[(size_t) idx].first;
+}
+
+int StainedGlassProcessor::nextArpEvent (int from, int to) const
+{
+    const double samplesPerBeat = sr * 60.0 / clock.bpm;
+    auto toSample = [&] (double ppq) { return (int) std::ceil ((ppq - clock.blockStartPpq) * samplesPerBeat - 1.0e-6); };
+    int best = -1;
+    auto consider = [&] (double ppq)
+    {
+        const int s = std::max (from, toSample (ppq));
+        if (s < to && (best < 0 || s < best)) best = s;
+    };
+    if (arpSounding >= 0) consider (arpOffPpq);
+    if (arpRunning) consider (arpNextPpq);
+    return best;
+}
+
+void StainedGlassProcessor::fireArp (int pos)
+{
+    const double now = clock.ppqAt (pos, sr) + 1.0e-6;
+    if (arpSounding >= 0 && now >= arpOffPpq)
+    {
+        noteOff (arpSounding);
+        arpSounding = -1;
+    }
+    if (arpRunning && now >= arpNextPpq)
+    {
+        if (arpHeld.empty())
+        {
+            arpRunning = false;
+            return;
+        }
+        if (arpSounding >= 0) { noteOff (arpSounding); arpSounding = -1; }
+        float vel = 0.8f;
+        const int note = pickArpNote (vel);
+        if (note >= 0)
+        {
+            noteOn (note, vel, false);
+            arpSounding = note;
+            arpOffPpq = now + arpGate * arpStep * 0.98;
+        }
+        arpNextPpq = std::floor (now / arpStep + 1.0e-6) * arpStep + arpStep;   // stay on the tempo grid
+    }
 }
 
 void StainedGlassProcessor::noteOff (int note)
@@ -800,14 +1017,16 @@ void StainedGlassProcessor::allNotesOff (bool hard)
     for (auto& v : voices)
         if (hard) v.kill(); else if (v.isGateOn()) v.release();
     heldNotes.clear();
+    arpHeld.clear(); arpRunning = false; arpSounding = -1;
+    strumGroup.clear();
 }
 
 void StainedGlassProcessor::handleMidi (const juce::MidiMessage& m)
 {
     if (m.isNoteOn())
-        noteOn (m.getNoteNumber(), m.getFloatVelocity());
+        keyDown (m.getNoteNumber(), m.getFloatVelocity());
     else if (m.isNoteOff())
-        noteOff (m.getNoteNumber());
+        keyUp (m.getNoteNumber());
     else if (m.isPitchWheel())
         bendSemis = (float) (m.getPitchWheelValue() - 8192) / 8192.0f * 2.0f;
     else if (m.isSustainPedalOn())
@@ -867,15 +1086,35 @@ void StainedGlassProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
         R = scratch.getWritePointer (0);
     }
 
+    // Host loop or jump: put the arpeggiator back on the grid.
+    if (arpRunning && (arpNextPpq < clock.blockStartPpq - 2.0 * arpStep || arpNextPpq > clock.blockStartPpq + 4.0 * arpStep + 4.0))
+        arpNextPpq = clock.blockStartPpq;
+    if (arpSounding >= 0 && (arpOffPpq < clock.blockStartPpq - 4.0 || arpOffPpq > clock.blockStartPpq + 8.0))
+        arpOffPpq = clock.blockStartPpq;
+
     int pos = 0;
+    auto runTo = [&] (int t)
+    {
+        int guard = 0;
+        while (pos < t && guard++ < 4096)
+        {
+            const int e = (arpRunning || arpSounding >= 0) ? nextArpEvent (pos, t) : -1;
+            const int stop = e >= 0 ? e : t;
+            renderVoices (L, R, pos, stop - pos);
+            pos = stop;
+            if (e >= 0) { eventSample = blockStartSample + (uint64_t) pos; fireArp (pos); }
+        }
+        if (pos < t) { renderVoices (L, R, pos, t - pos); pos = t; }
+    };
     for (const auto meta : midi)
     {
         const int t = juce::jlimit (0, n, meta.samplePosition);
-        renderVoices (L, R, pos, t - pos);
-        pos = t;
+        runTo (t);
+        eventSample = blockStartSample + (uint64_t) t;
         handleMidi (meta.getMessage());
     }
-    renderVoices (L, R, pos, n - pos);
+    runTo (n);
+    blockStartSample += (uint64_t) n;
 
     if (chans > 1)
     {
@@ -929,6 +1168,42 @@ void StainedGlassProcessor::processEffects (juce::AudioBuffer<float>& buffer, in
             {
                 L[i] += mix * (0.7f * std::sin (1.5708f * g * L[i]) - L[i]);
                 R[i] += mix * (0.7f * std::sin (1.5708f * g * R[i]) - R[i]);
+            }
+        }
+        else if (driveType >= 4)   // guitar amp or fuzz pedal, through a speaker cabinet
+        {
+            const bool fuzz = driveType == 5;
+            const float fs = (float) sr;
+            for (int c = 0; c < 2; ++c)
+            {
+                cabHp[(size_t) c].design (2, fuzz ? 110.0f : 85.0f, 0.7f, fs);
+                cabLp1[(size_t) c].design (0, fuzz ? 5200.0f : 4300.0f, 0.8f, fs);
+                cabLp2[(size_t) c].design (0, fuzz ? 7000.0f : 6000.0f, 0.6f, fs);
+                cabMid[(size_t) c].design (1, fuzz ? 1100.0f : 750.0f, 0.9f, fs);
+            }
+            const float g = fuzz ? 1.0f + drive * 60.0f : 1.0f + drive * 24.0f;
+            const float bias = fuzz ? 0.0f : 0.25f * drive;
+            const float off = std::tanh (bias);
+            float* ch[2] { L, R };
+            for (int c = 0; c < 2; ++c)
+            {
+                auto& hp = cabHp[(size_t) c]; auto& l1 = cabLp1[(size_t) c]; auto& l2 = cabLp2[(size_t) c]; auto& md = cabMid[(size_t) c];
+                for (int i = 0; i < n; ++i)
+                {
+                    const float x = ch[c][i];
+                    float y;
+                    if (fuzz)
+                    {
+                        const float u = g * x;
+                        y = (u >= 0.0f ? 1.0f : -1.0f) * (1.0f - std::exp (-std::abs (u)));
+                    }
+                    else
+                        y = std::tanh (g * x + bias) - off;      // uneven clipping: tube-like
+                    y = hp.process (y);
+                    y = y + 0.6f * md.process (y);
+                    y = l2.process (l1.process (y)) * 0.55f;
+                    ch[c][i] += mix * (y - x);
+                }
             }
         }
         else                       // crush: fewer bits and a lower sample rate
@@ -1009,6 +1284,11 @@ void StainedGlassProcessor::processEffects (juce::AudioBuffer<float>& buffer, in
         }
     }
 
+    if (shimmer > 0.001f)
+        runShimmer (L, R, n);
+    else
+        shimFbLen = 0;
+
     if (reverbMix > 0.001f)
         reverb.process (ctx);
 
@@ -1017,6 +1297,31 @@ void StainedGlassProcessor::processEffects (juce::AudioBuffer<float>& buffer, in
         const float g = pumpBuf[(size_t) i] * outGain.getNextValue();
         L[i] *= g; R[i] *= g;
     }
+}
+
+void StainedGlassProcessor::runShimmer (float* L, float* R, int n)
+{
+    if ((int) shimL.size() < n) return;   // sized in prepareToPlay
+    // Feed the dry sound plus last block's octave-up tail into a big, bright room.
+    for (int i = 0; i < n; ++i)
+    {
+        const float in = 0.25f * (L[i] + R[i]) + (i < shimFbLen ? shimFb[(size_t) i] : 0.0f);
+        shimL[(size_t) i] = in; shimR[(size_t) i] = in;
+    }
+    shimVerb.processStereo (shimL.data(), shimR.data(), n);
+    const float fbGain = 0.38f * (0.5f + 0.5f * shimmer);   // stays well under the point where the tail would keep growing
+    const float lpA = 1.0f - std::exp (-kTwoPi * 8000.0f / (float) sr);
+    const float mix = 0.9f * shimmer;
+    for (int i = 0; i < n; ++i)
+    {
+        const float m = 0.5f * (shimL[(size_t) i] + shimR[(size_t) i]);
+        const float up = shimShift.process (shimHp.process (m));
+        shimLp += lpA * (up - shimLp);
+        shimFb[(size_t) i] = std::tanh (shimLp * fbGain);
+        L[i] += mix * shimL[(size_t) i];
+        R[i] += mix * shimR[(size_t) i];
+    }
+    shimFbLen = n;
 }
 
 juce::AudioProcessorEditor* StainedGlassProcessor::createEditor() { return new StainedGlassEditor (*this); }

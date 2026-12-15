@@ -31,6 +31,8 @@ struct SynthParams
     // v2 character controls
     float pitchEnvAmt = 0.0f, pitchEnvTime = 0.08f;   // semitones, seconds
     float fmAmount = 0.0f, lfoToFm = 0.0f;
+    // v4 plucked string layer (real guitar, harp and koto tones)
+    float stringLevel = 0.0f, stringBright = 0.6f, stringSustain = 3.0f, stringPick = 0.18f;
 };
 
 // Factory sound list with the type each one belongs to.
@@ -44,7 +46,7 @@ class SynthVoice
 {
 public:
     void prepare (double sr);
-    void start (int note, float velocity, bool legato, const SynthParams& p, Noise& rng);
+    void start (int note, float velocity, bool legato, const SynthParams& p, Noise& rng, int delaySamples = 0);
     void release();
     void kill();
     bool isActive() const { return amp.isActive(); }
@@ -59,6 +61,8 @@ public:
     int note = -1;
     uint64_t age = 0;
     bool sustained = false;
+    int startDelay = 0;        // strum: samples of silence before this note begins
+    bool begun = false;        // false until the note has actually started sounding
 
 private:
     void updateUnison (const SynthParams& p, float pitchNote);
@@ -76,6 +80,9 @@ private:
     // per-sub-block cached unison data
     std::array<float, kMaxUnison> dtA {}, dtB {}, gLA {}, gRA {}, gLB {}, gRB {};
     float dtSub = 0.0f;
+    PluckString str;
+    bool pluckPending = false, pluckFresh = false;
+    uint32_t pluckSeed = 1;
 };
 
 class StainedGlassProcessor : public juce::AudioProcessor, private juce::AsyncUpdater
@@ -119,8 +126,14 @@ private:
     void handleAsyncUpdate() override;
     void readParams();
     void handleMidi (const juce::MidiMessage& m);
-    void noteOn (int note, float vel);
+    void noteOn (int note, float vel, bool allowStrum = true);
     void noteOff (int note);
+    void keyDown (int note, float vel);   // MIDI and on-screen keys: go to the arpeggiator when it is on
+    void keyUp (int note);
+    int  nextArpEvent (int from, int to) const;
+    void fireArp (int pos);
+    int  pickArpNote (float& vel);
+    void runShimmer (float* L, float* R, int n);
     void allNotesOff (bool hard);
     void renderVoices (float* L, float* R, int start, int num);
     void updateClock (int numSamples);
@@ -142,6 +155,34 @@ private:
 
     double sr = 48000.0;
     Clock clock;
+    uint64_t blockStartSample = 0, eventSample = 0;
+
+    // strum: notes that arrive together start one after another, low to high
+    float strumSec = 0.0f;
+    uint64_t strumGroupTime = 0;
+    std::vector<std::pair<int, SynthVoice*>> strumGroup;
+
+    // arpeggiator
+    int arpMode = 0, arpOctaves = 1;
+    float arpGate = 0.6f;
+    double arpStep = 0.25;
+    std::vector<std::pair<int, float>> arpHeld;   // held keys in press order, with velocity
+    bool arpRunning = false;
+    double arpNextPpq = 0.0, arpOffPpq = 0.0;
+    int arpPos = 0, arpSounding = -1;
+    std::vector<std::pair<int, float>> arpOrder;  // scratch, reserved in prepareToPlay
+
+    // shimmer reverb: reverb whose tail is pitched up an octave and fed back in
+    float shimmer = 0.0f;
+    juce::Reverb shimVerb;
+    OctaveUp shimShift;
+    Biquad shimHp;
+    std::vector<float> shimL, shimR, shimFb;
+    int shimFbLen = 0;
+    float shimLp = 0.0f;
+
+    // guitar cabinet filters for the amp and fuzz drive types
+    std::array<Biquad, 2> cabHp, cabLp1, cabLp2, cabMid;
     std::vector<float> lfoBuf, pumpBuf;
     int lfoShape = 0;
     float lfoSmooth = 0.0f;
