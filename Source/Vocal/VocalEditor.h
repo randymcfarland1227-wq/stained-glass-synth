@@ -30,10 +30,13 @@ private:
     juce::ComboBox presetBox;
     juce::TextButton prevButton { "<" }, nextButton { ">" }, beforeButton { "Hear before" };
     juce::Label description, helpLine;
-    sg::ui::Section cleanUp { "Clean up", sg::ui::colours::teal, 5 },
-                    shape   { "Shape", sg::ui::colours::magenta, 5 },
-                    space   { "Space", sg::ui::colours::ice, 6 },
-                    output  { "Output", sg::ui::colours::amber, 2 };
+    sg::ui::Section cleanUp  { "Clean up", sg::ui::colours::teal, 5 },
+                    dynamics { "Dynamics", sg::ui::colours::magenta, 3 },
+                    tone     { "Tone", sg::ui::colours::violet, 4 },
+                    character{ "Character", sg::ui::colours::amber, 2 },
+                    fx       { "Robot and pump", sg::ui::colours::rose, 3 },
+                    space    { "Space", sg::ui::colours::ice, 8 },
+                    output   { "Output", sg::ui::colours::amber, 2 };
     VocalMeters meters;
     int seenPresetChanges = -1;
     float smIn = -100, smOut = -100;

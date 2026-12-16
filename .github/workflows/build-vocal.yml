@@ -74,7 +74,7 @@ jobs:
           N=$(/usr/libexec/PlistBuddy -c "Print" comp.plist | grep -c "RootRelativeBundlePath")
           for i in $(seq 0 $((N-1))); do plutil -replace "$i.BundleIsRelocatable" -bool NO comp.plist; done
           pkgbuild --root "$ROOT" --component-plist comp.plist --identifier com.randymcfarland.vocalchain \
-                   --version 1.0.0 --install-location / "$OUT/Install Vocal Chain.pkg"
+                   --version 2.0.0 --install-location / "$OUT/Install Vocal Chain.pkg"
 
       - name: Zip
         run: |
@@ -92,7 +92,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="vocal-v1.0.${{ github.run_number }}"
+          TAG="vocal-v2.0.${{ github.run_number }}"
           gh release create "$TAG" "$RUNNER_TEMP/Vocal-Chain-mac.zip" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
             --title "Vocal Chain $TAG" --notes-file INSTALL-Vocal.md

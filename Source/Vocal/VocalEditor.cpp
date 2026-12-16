@@ -59,7 +59,7 @@ VocalChainEditor::VocalChainEditor (VocalChainProcessor& p)
 {
     setLookAndFeel (&lnf);
     auto hover = [this] (const juce::String& n, const juce::String& h) { showHelp (n, h); };
-    for (auto* s : { &cleanUp, &shape, &space, &output }) { s->hover = hover; addAndMakeVisible (*s); }
+    for (auto* s : { &cleanUp, &dynamics, &tone, &character, &fx, &space, &output }) { s->hover = hover; addAndMakeVisible (*s); }
     auto& st = proc.state;
 
     cleanUp.add (st, "low_cut", "Low cut", "Removes rumble, handling noise and boom below this pitch. Higher thins the voice (good for harmonies).");
@@ -68,18 +68,30 @@ VocalChainEditor::VocalChainEditor (VocalChainProcessor& p)
     cleanUp.add (st, "deess", "De-ess", "Softens harsh S, T and SH sounds, only while they happen.");
     cleanUp.add (st, "deess_freq", "S pitch", "Where the harsh S sound sits. Lower for deep voices, higher for bright voices.");
 
-    shape.add (st, "compress", "Compress", "Evens out loud and quiet words so the vocal sits steady. Works the same on quiet and loud recordings.");
-    shape.add (st, "body", "Body", "Adds or removes chest and warmth in the low end of the voice.");
-    shape.add (st, "presence", "Presence", "Brings the words forward (up) or pushes them back and softer (down).");
-    shape.add (st, "air", "Air", "Adds shine and breath on top. De-ess keeps the S sounds in check.");
-    shape.add (st, "warmth", "Warmth", "Gentle tape-style saturation for a thicker, richer tone.");
+    dynamics.add (st, "compress", "Compress", "Two compressors in a row, like a pop mix: a fast one catches loud peaks, a smooth one levels every phrase.");
+    dynamics.add (st, "thick", "Thick", "Blends in a hard-squashed copy underneath for a denser, more upfront vocal (parallel compression).");
+    dynamics.add (st, "smooth", "Smooth", "Tames the harsh, piercing area around 3 kHz only on the notes where it pokes out.");
 
-    space.add (st, "double", "Double", "Adds a second take feel, left and right. Great on harmonies.");
+    tone.add (st, "body", "Body", "Adds or removes chest and warmth in the low end of the voice.");
+    tone.add (st, "presence", "Presence", "Brings the words forward (up) or pushes them back and softer (down).");
+    tone.add (st, "air", "Air", "Broad shine and breath on top. De-ess keeps the S sounds in check.");
+    tone.add (st, "sheen", "Sheen", "Adds new sparkle on top made from the voice itself, the polished pop shine.");
+
+    character.add (st, "character", "Saturation", "Tape: soft and round. Tube: warm. Drive: gritty. Radio: small, honky megaphone. Lo-fi: crunchy, low-bit.");
+    character.add (st, "warmth", "Amount", "How much of the saturation type you picked.");
+
+    fx.add (st, "robot", "Robot", "Vocoder: a synth that follows your notes and speaks with your words, blended with your voice (Daft Punk).");
+    fx.add (st, "robot_voice", "Robot notes", "Unison: one note. Octaves: adds an octave below. Power, Major, Minor: robot chords on every note.");
+    fx.add (st, "pump", "Pump", "Ducks the vocal's space on every beat like a kick sidechain, locked to your Ableton tempo (Flume, Odesza).");
+
+    space.add (st, "double", "Double", "Adds two more takes, one slightly sharp on the left and one slightly flat on the right. Wide and stacked.");
     space.add (st, "echo", "Echo", "Echo level. Echoes duck while you sing and come up in the gaps.");
-    space.add (st, "echo_time", "Echo time", "Echo timing, locked to your Ableton tempo.");
+    space.add (st, "echo_style", "Echo style", "Ping-pong: bounces left and right. Slap: one short repeat. Tape: warm, wobbly repeats.");
+    space.add (st, "echo_time", "Echo time", "Echo timing, locked to your Ableton tempo. Slap uses its own short time.");
     space.add (st, "echo_fb", "Repeats", "How many times the echo repeats.");
     space.add (st, "reverb", "Reverb", "Reverb level. Ducks a little while you sing so the words stay clear.");
-    space.add (st, "room", "Room size", "Small room (left) to big hall (right).");
+    space.add (st, "reverb_type", "Reverb type", "Room: small and natural. Plate: the classic bright vocal reverb. Hall: big. Wash: huge, blurred and dreamy.");
+    space.add (st, "room", "Size", "Smaller and shorter (left) to bigger and longer (right), within the reverb type.");
 
     output.add (st, "keep_level", "Keep level", "On: the output stays as loud as the vocal you put in, whatever preset or settings you pick.");
     output.add (st, "output", "Output", "Final volume, on top of Keep level.");
@@ -121,7 +133,7 @@ VocalChainEditor::VocalChainEditor (VocalChainProcessor& p)
     addAndMakeVisible (meters);
 
     refreshPreset();
-    setSize (1000, 600);
+    setSize (1200, 690);
     startTimerHz (30);
 }
 
@@ -164,7 +176,7 @@ void VocalChainEditor::timerCallback()
 
 void VocalChainEditor::paint (juce::Graphics& g)
 {
-    paintBackground (g, getLocalBounds(), "Vocal Chain", "Drop it on a vocal: clean, smooth and finished, at the same level");
+    paintBackground (g, getLocalBounds(), "Vocal Chain", "Drop it on a vocal: a full pop vocal chain, at the same level you put in");
 }
 
 void VocalChainEditor::resized()
@@ -186,12 +198,18 @@ void VocalChainEditor::resized()
     helpLine.setBounds (b.removeFromBottom (24));
     b.removeFromBottom (6);
 
-    meters.setBounds (b.removeFromRight (290));
+    meters.setBounds (b.removeFromRight (260));
     b.removeFromRight (10);
     const int rowH = (b.getHeight() - 20) / 3;
-    cleanUp.setBounds (b.removeFromTop (rowH)); b.removeFromTop (10);
-    shape.setBounds (b.removeFromTop (rowH));   b.removeFromTop (10);
-    auto last = b;
-    output.setBounds (last.removeFromRight (190)); last.removeFromRight (10);
-    space.setBounds (last);
+    auto row1 = b.removeFromTop (rowH); b.removeFromTop (10);
+    auto row2 = b.removeFromTop (rowH); b.removeFromTop (10);
+    auto row3 = b;
+    const int w1 = row1.getWidth();
+    cleanUp.setBounds (row1.removeFromLeft ((int) (w1 * 0.6f))); row1.removeFromLeft (10);
+    dynamics.setBounds (row1);
+    tone.setBounds (row2.removeFromLeft ((int) (w1 * 0.43f))); row2.removeFromLeft (10);
+    character.setBounds (row2.removeFromLeft ((int) (w1 * 0.24f))); row2.removeFromLeft (10);
+    fx.setBounds (row2);
+    output.setBounds (row3.removeFromRight (170)); row3.removeFromRight (10);
+    space.setBounds (row3);
 }

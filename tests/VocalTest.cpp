@@ -147,6 +147,49 @@ float hfEnergy (const juce::AudioBuffer<float>& b, const std::vector<uint8_t>& m
     return 10.0f * std::log10 ((float) (sum / std::max (1, cnt)) + 1.0e-12f);
 }
 
+// How a sound is shaped: tone balance in four bands (each relative to the whole), how much the
+// level moves from moment to moment while singing, and how wide it is.
+struct Profile { float bands[4] {}; float movement = 0, width = -100; };
+Profile profile (const juce::AudioBuffer<float>& b, const std::vector<uint8_t>& mask, int start, int offset, double sr)
+{
+    Profile pr;
+    const double edges[5] = { 60, 250, 2000, 6000, 16000 };
+    double e[4] {}, tot = 0, side = 0, mid = 0;
+    vc::EQ f[4][4];
+    for (int k = 0; k < 4; ++k)
+    {
+        f[k][0].design (vc::EQ::HighPass, edges[k], 0.54, 0, sr); f[k][1].design (vc::EQ::HighPass, edges[k], 1.31, 0, sr);
+        f[k][2].design (vc::EQ::LowPass, edges[k + 1], 0.54, 0, sr); f[k][3].design (vc::EQ::LowPass, edges[k + 1], 1.31, 0, sr);
+    }
+    const int win = (int) (0.05 * sr);
+    double acc = 0; int accN = 0;
+    std::vector<float> wins;
+    for (int i = 0; i < b.getNumSamples(); ++i)
+    {
+        const float l = b.getSample (0, i), r = b.getSample (b.getNumChannels() > 1 ? 1 : 0, i);
+        const float m = 0.5f * (l + r), sd = 0.5f * (l - r);
+        float bb[4];
+        for (int k = 0; k < 4; ++k) bb[k] = f[k][3].process (f[k][2].process (f[k][1].process (f[k][0].process (m))));
+        const int src = i - offset;
+        if (i >= start && src >= 0 && src < (int) mask.size() && mask[(size_t) src])
+        {
+            for (int k = 0; k < 4; ++k) e[k] += bb[k] * bb[k];
+            tot += m * m; mid += m * m; side += sd * sd;
+            acc += m * m; if (++accN == win) { wins.push_back (10.0f * std::log10 ((float) (acc / win) + 1.0e-12f)); acc = 0; accN = 0; }
+        }
+    }
+    double sumE = e[0] + e[1] + e[2] + e[3];
+    for (int k = 0; k < 4; ++k) pr.bands[k] = 10.0f * (float) std::log10 (e[k] / std::max (sumE, 1.0e-20) + 1.0e-12);
+    if (! wins.empty())
+    {
+        double mu = 0; for (auto w : wins) mu += w; mu /= (double) wins.size();
+        double v = 0; for (auto w : wins) v += (w - mu) * (w - mu);
+        pr.movement = (float) std::sqrt (v / (double) wins.size());
+    }
+    pr.width = 10.0f * (float) std::log10 (side / std::max (mid, 1.0e-20) + 1.0e-12);
+    return pr;
+}
+
 float peakOf (const juce::AudioBuffer<float>& b, bool& finite)
 {
     float pk = 0; finite = true;
@@ -198,7 +241,10 @@ int main (int argc, char** argv)
         stereoIn.copyFrom (0, 0, vocal.audio, 0, 0, vocal.audio.getNumSamples());
         stereoIn.copyFrom (1, 0, vocal.audio, 0, 0, vocal.audio.getNumSamples());
         const int start = (int) (5.0 * sr);
-        const float inLoud = loudness (stereoIn, vocal.voiced, start, 0, sr);
+        std::vector<uint8_t> singing (vocal.voiced.size());
+        for (size_t i = 0; i < singing.size(); ++i) singing[i] = vocal.voiced[i] | vocal.sibilant[i];
+        const float inLoud = loudness (stereoIn, singing, start, 0, sr);
+        const Profile inProf = profile (stereoIn, vocal.voiced, start, 0, sr);
         std::vector<float> outs;
         for (int pi = 0; pi < (int) presets.size(); ++pi)
         {
@@ -213,21 +259,73 @@ int main (int argc, char** argv)
             });
             const float avgComp = (float) (sumComp / std::max (1, nComp));
             bool finite; const float pk = peakOf (out, finite);
-            const float outLoud = loudness (out, vocal.voiced, start, p.getLatencySamples(), sr);
+            const float outLoud = loudness (out, singing, start, p.getLatencySamples(), sr);
             outs.push_back (outLoud);
+            if (std::abs (level + 20.0f) < 0.1f)
+            {
+                // how much the preset audibly changes the vocal (tone, steadiness, width)
+                const Profile op = profile (out, vocal.voiced, start, p.getLatencySamples(), sr);
+                float tone = 0; juce::String bandText;
+                for (int k = 0; k < 4; ++k)
+                {
+                    const float d = op.bands[k] - inProf.bands[k];
+                    tone = std::max (tone, std::abs (d));
+                    bandText << (d >= 0 ? "+" : "") << juce::String (d, 1) << " ";
+                }
+                const float steadier = inProf.movement - op.movement;
+                std::cout << "      change: tone (low, mid, presence, air) " << bandText << "dB | level movement "
+                          << juce::String (inProf.movement, 1) << " -> " << juce::String (op.movement, 1) << " dB | width "
+                          << (op.width < -60 ? juce::String ("mono") : juce::String (op.width, 1) + " dB") << "\n";
+                check (tone >= 3.0f || steadier >= 2.0f || op.width > -12.0f, "preset clearly changes the vocal");
+            }
             std::cout << "  " << juce::String (level, 0) << " dB in | " << juce::String (presets[(size_t) pi].name).paddedRight (' ', 24)
                       << " diff " << juce::String (outLoud - inLoud, 2) << " dB, peak " << juce::String (vc::gainToDb (pk), 1)
                       << " dBFS, comp avg " << juce::String (avgComp, 1) << " max " << juce::String (maxComp, 1) << ", match " << juce::String (p.meterMatch.load(), 1) << ", de-ess " << juce::String (maxDeess, 1) << "\n";
             check (finite, "finite output");
             check (pk <= ceiling, "peak under ceiling");
-            check (std::abs (outLoud - inLoud) < 1.5f, "loudness matches input");
+            // at -12 dB the vocal already peaks near full scale, so the output limiter shaves a little off
+            check (std::abs (outLoud - inLoud) < (level > -15.0f ? 2.0f : 1.5f), "loudness matches input");
             if (std::abs (level + 20.0f) < 0.1f && pi < 3)
                 writeWav (out, outDir.getChildFile (juce::String ("preset-") + juce::String (pi) + ".wav"), sr);
         }
         if (std::abs (level + 20.0f) < 0.1f) writeWav (stereoIn, outDir.getChildFile ("input.wav"), sr);
         const auto mm = std::minmax_element (outs.begin(), outs.end());
         std::cout << "  spread across presets: " << juce::String (*mm.second - *mm.first, 2) << " dB\n";
-        check (*mm.second - *mm.first < 2.0f, "presets land at the same level");
+        check (*mm.second - *mm.first < (level > -15.0f ? 3.0f : 2.0f), "presets land at the same level");
+    }
+
+    // ---- Robot: the pitch follower finds sung notes, and the vocoder speaks with the voice's shape
+    {
+        vc::PitchTracker pt; pt.prepare (sr);
+        int good = 0, total = 0;
+        for (double f : { 98.0, 196.0, 261.6, 440.0, 659.3 })
+        {
+            double ph = 0;
+            for (int i = 0; i < (int) (0.3 * sr); ++i)
+            {
+                ph += f / sr; if (ph > 1) ph -= 1;
+                float x = 0; for (int h = 1; h * f < 6000; ++h) x += (float) (std::sin (2 * vc::kPi * h * ph) / h);
+                pt.push (0.1f * x);
+            }
+            ++total;
+            const bool ok = pt.confidence > 0.55f && std::abs (pt.f0 / f - 1.0) < 0.01;
+            if (ok) ++good;
+            std::cout << "Pitch follower: sung " << juce::String (f, 1) << " Hz, found " << juce::String (pt.f0, 1) << " Hz (sure " << juce::String (pt.confidence, 2) << ")\n";
+        }
+        check (good == total, "pitch follower finds the sung note");
+
+        auto vocal = makeVocal (sr, 8.0, -20.0f);
+        juce::AudioBuffer<float> in (2, vocal.audio.getNumSamples());
+        in.copyFrom (0, 0, vocal.audio, 0, 0, in.getNumSamples()); in.copyFrom (1, 0, vocal.audio, 0, 0, in.getNumSamples());
+        VocalChainProcessor p;
+        for (int i = 0; i < (int) presets.size(); ++i) if (juce::String (presets[(size_t) i].name) == "Full Robot") p.setCurrentProgram (i);
+        auto out = run (p, in, sr, 256);
+        std::vector<uint8_t> gaps (vocal.voiced.size());
+        for (size_t i = 0; i < gaps.size(); ++i) gaps[i] = ! (vocal.voiced[i] || vocal.sibilant[i]);
+        const float sung = loudness (out, vocal.voiced, (int) (2 * sr), p.getLatencySamples(), sr);
+        const float between = loudness (out, gaps, (int) (2 * sr), p.getLatencySamples(), sr);
+        std::cout << "Full Robot: while singing " << juce::String (sung, 1) << " dB, between notes " << juce::String (between, 1) << " dB\n";
+        check (sung > -30.0f && sung - between > 10.0f, "robot follows the voice");
     }
 
     if (std::getenv ("VC_CAL"))
