@@ -7,6 +7,7 @@ on:
       - "Source/Harmonies/**"
       - "Source/Common/**"
       - "tests/HarmoniesTest.cpp"
+      - "tests/BleedMix.h"
       - "INSTALL-Harmonies.md"
       - ".github/workflows/build-harmonies.yml"
   workflow_dispatch:

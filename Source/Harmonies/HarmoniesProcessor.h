@@ -73,7 +73,7 @@ private:
     void readSettings();
 
     std::atomic<float>* p_key {}; std::atomic<float>* p_scale {};
-    std::atomic<float>* p_tune {}; std::atomic<float>* p_humanize {}; std::atomic<float>* p_consonants {};
+    std::atomic<float>* p_tune {}; std::atomic<float>* p_humanize {}; std::atomic<float>* p_consonants {}; std::atomic<float>* p_focus {};
     std::atomic<float>* p_lead {}; std::atomic<float>* p_harm {}; std::atomic<float>* p_lowCut {};
     std::atomic<float>* p_int[kVoices] {}; std::atomic<float>* p_level[kVoices] {};
     std::atomic<float>* p_pan[kVoices] {}; std::atomic<float>* p_tone[kVoices] {};

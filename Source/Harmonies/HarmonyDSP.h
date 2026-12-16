@@ -225,6 +225,7 @@ struct PitchFrame
     float centre = 0;     // slow average pitch of the held note (vibrato left out)
     int note = 60;        // sung note placed in the key (with hysteresis)
     bool voiced = false;
+    float consonant = 0;  // 1 when this moment is an S, T or breath of the singer (not bleed)
 };
 
 struct VoiceSettings
@@ -239,6 +240,7 @@ struct EngineSettings
     float tune = 0.7f;          // 0 = follow the singer's own pitch drift, 1 = harmony exactly on the note
     float humanize = 0.3f;      // 0..1 timing and pitch spread between voices
     float consonants = 0.35f;   // how much of S, T, breaths go into the harmony voices
+    float focus = 0.5f;         // 0..1 how hard the pitch reader ignores bleed and echo behind the voice
     std::array<VoiceSettings, 4> voices {};
 };
 
@@ -273,11 +275,18 @@ public:
         envCoef = (float) (1.0 - std::exp (-1.0 / (0.03 * sr)));
         centreHist.assign ((size_t) std::max (4, (int) std::lround (0.2 * sr / hop)), 0.0f);
         matchCoef = (float) (1.0 - std::exp (-1.0 / (0.08 * sr)));
+        fastCoef = (float) (1.0 - std::exp (-1.0 / (0.01 * sr)));
         // Latency: room for a two-cycle grain at the lowest comfortable sung pitch (about 80 Hz).
         latencySamples = (int) std::ceil (2.6 * sr / 80.0) + 32;
         grainBuf.assign ((size_t) (sr / 15.0) + 16, 0.0f); grainWin.assign (grainBuf.size(), 0.0f);
 
-        detHp.design (Biquad::HighPass, 60.0, 0.707, sr);
+        // the pitch reader ignores the bass and kick of any track bleed (a sung voice has little below 70 Hz)
+        detHp.design (Biquad::HighPass, 70.0, 0.5412, sr);
+        detHp2.design (Biquad::HighPass, 70.0, 1.3066, sr);
+        hfHp.design (Biquad::HighPass, 3000.0, 0.707, sr);
+        setSrcCutoff (60.0);
+        vbHp1.design (Biquad::HighPass, 800.0, 0.5412, sr); vbHp2.design (Biquad::HighPass, 800.0, 1.3066, sr);
+        vbLp.design (Biquad::LowPass, std::min (5000.0, 0.45 * sr), 0.707, sr);
         detLp1.design (Biquad::LowPass, 1000.0, 0.707, sr);
         detLp2.design (Biquad::LowPass, 1000.0, 0.707, sr);
         reset();
@@ -285,9 +294,13 @@ public:
 
     void reset()
     {
-        raw.assign ((size_t) kRing, 0.0f); det.assign ((size_t) kRing, 0.0f);
+        raw.assign ((size_t) kRing, 0.0f); det.assign ((size_t) kRing, 0.0f); src.assign ((size_t) kRing, 0.0f); vb.assign ((size_t) kRing, 0.0f);
         w = 0; nextHop = hop + (int64_t) (win + tauMax) * decim;
-        detHp.reset(); detLp1.reset(); detLp2.reset();
+        detHp.reset(); detHp2.reset(); detLp1.reset(); detLp2.reset(); hfHp.reset(); srcHp1.reset(); srcHp2.reset(); vbHp1.reset(); vbHp2.reset(); vbLp.reset();
+        setSrcCutoff (60.0);
+        rangeValid = false; voiceCentre = 60; centreLevel = 0; holdHops = 0; lastGoodPeriod = 0; lastGoodMidi = 0;
+        echoHist.assign ((size_t) (1.3 * sr / hop) + 4, EchoSlot {}); echoPos = 0; echoLock = false; echoCleared = false; notePeak = 0; prevM = 0; noteFrames = 0;
+        jumpCount = 0; jumpMidi = 0; eFull = eHf = 0; envMaxFull = 0; sinceVoiced = 1000;
         frameCount = 0; frames.assign ((size_t) kFrames, PitchFrame {});
         lastPeriods[0] = lastPeriods[1] = lastPeriods[2] = 0; lastVoiced[0] = lastVoiced[1] = lastVoiced[2] = false;
         heldNote = -1; envMax = 0; centreValid = false;
@@ -334,7 +347,13 @@ public:
             {
                 const float x = in[done + i];
                 raw[(size_t) (w & kMask)] = x;
-                det[(size_t) (w & kMask)] = detLp2.process (detLp1.process (detHp.process (x)));
+                det[(size_t) (w & kMask)] = detLp2.process (detLp1.process (detHp2.process (detHp.process (x))));
+                // what the harmony grains are cut from: the voice with everything well below its own
+                // pitch taken out (bass and kick bleed would otherwise be chopped into a rumble)
+                src[(size_t) (w & kMask)] = srcHp2.process (srcHp1.process (x));
+                vb[(size_t) (w & kMask)] = vbLp.process (vbHp2.process (vbHp1.process (x)));
+                const float hx = hfHp.process (x);
+                eFull += (double) x * x; eHf += (double) hx * hx;
                 ++w;
                 if (w >= nextHop) { analyse(); nextHop += hop; }
             }
@@ -364,7 +383,9 @@ public:
                     if (vs.g.voiced && vs.envOut > 1e-9f && vs.envIn > 1e-9f)
                         vs.matchTarget = std::clamp (std::sqrt (vs.envIn / vs.envOut), 0.3f, 20.0f);
                     vs.match += (vs.matchTarget - vs.match) * matchCoef;
-                    if (o) o[done + i] = active ? a * vs.match : 0.0f;
+                    // the level match only lifts sung notes; S sounds and breaths keep their own level
+                    vs.applied += ((vs.g.voiced ? vs.match : std::min (vs.match, 1.0f)) - vs.applied) * fastCoef;
+                    if (o) o[done + i] = active ? a * vs.applied : 0.0f;
                     a = 0.0f;
                 }
             }
@@ -374,7 +395,7 @@ public:
 
 private:
     struct Mark { double pos = 0; float period = 0; bool voiced = false; };   // pos: fractional input sample
-    struct Grain { double s = 0, h = 1, spacing = 1, a = 0, phi = 1; float gain = 0; bool voiced = false; };
+    struct Grain { double s = 0, h = 1, spacing = 1, a = 0, phi = 1, P = 0, ratio = 1; float gain = 0; bool voiced = false; };
     struct VoiceState
     {
         std::vector<float> acc;
@@ -385,10 +406,42 @@ private:
         double delay = 0;
         double lfoPhase1 = 0, lfoPhase2 = 0, lfoRate1 = 0, lfoRate2 = 0;
         int lastTarget = -1;
-        float envOut = 0, envIn = 0, match = 1, matchTarget = 1;
+        float envOut = 0, envIn = 0, match = 1, matchTarget = 1, applied = 1;
     };
 
     // ---- pitch tracking (fast YIN)
+    // How well a period fits the voice's upper harmonics (800 Hz to 5 kHz, above most bass and chord
+    // bleed): 0 = repeats exactly, 1 = no relation. -1 when there is too little up there to tell.
+    // within 0.4 semitone of the same note in any octave (an echo is often read an octave off)
+    static bool sameNoteName (float a, float b) { const float d = std::fmod (std::abs (a - b), 12.0f); return std::min (d, 12.0f - d) < 0.4f; }
+
+    float upperFit (double tauDec, int64_t start, int n) const
+    {
+        const int T = (int) std::lround (tauDec * decim);
+        float bestFit = 2.0f; double energy = 0;
+        for (int t = std::max (1, T - decim); t <= T + decim; ++t)
+        {
+            double num = 0, den = 0;
+            for (int i = 0; i < n; i += 2)
+            {
+                const float a = vb[(size_t) ((start + i) & kMask)], b = vb[(size_t) ((start + i + t) & kMask)];
+                num += (double) (a - b) * (a - b); den += (double) a * a + (double) b * b;
+            }
+            energy = den;
+            if (den > 1e-12) bestFit = std::min (bestFit, (float) (num / den));
+        }
+        return energy > 1e-9 * n ? bestFit : -1.0f;
+    }
+
+    // Between a period and a whole multiple of it: does the voice itself repeat at the shorter one? A
+    // voice an octave lower would leave its odd harmonics out of step there, so the shorter period fits
+    // the upper harmonics clearly worse than the longer one. Bleed lining up every few cycles does not.
+    static bool shortIsVoice (float fitShort, float fitLong, float focus)
+    {
+        if (fitShort < 0 || fitLong < 0) return false;   // too little up there to tell
+        return fitShort < 0.04f + 0.04f * focus + 2.5f * fitLong;
+    }
+
     void analyse()
     {
         const int M = win + tauMax;
@@ -432,40 +485,132 @@ private:
             run += d;
             dprime[(size_t) tau] = run > 1e-12 ? (float) (d * tau / run) : 1.0f;
         }
-        int best = -1;
-        for (int tau = tauMin; tau < tauMax; ++tau)
-            if (dprime[(size_t) tau] < 0.15f)
+        const float focus = std::clamp (settings.focus, 0.0f, 1.0f);
+        const float rms = (float) std::sqrt (energy);
+        envMax = std::max (rms, envMax * 0.9985f);
+        const double dsr = sr / decim;
+
+        // Where to look. Once the singer's range is known, readings far below or above it are ignored:
+        // the bass line and chords of any bleed, or an old note ringing in the echo an octave away.
+        // A clearly louder moment than the singing so far is read over the full range (the voice taking over).
+        int lo = tauMin, hi = tauMax - 1;
+        // Bass register: a bass line or kick in the bleed lives down here, singers almost never do.
+        {
+            const double floorMidi = 31.0 + 18.0 * std::min (focus, 0.8f);   // G1 when relaxed, E2 at the default
+            const double fFloor = 440.0 * std::pow (2.0, (floorMidi - 69.0) / 12.0);
+            hi = std::clamp ((int) std::ceil (dsr / fFloor), tauMin + 2, tauMax - 1);
+        }
+        const bool takeOver = rangeValid && rms > centreLevel * 2.5f;
+        if (rangeValid && ! takeOver)
+        {
+            const double half = 24.0 - 10.0 * focus;   // semitones either side of where the singer usually is
+            const double fLo = 440.0 * std::pow (2.0, (voiceCentre - half - 69.0) / 12.0);
+            const double fHi = 440.0 * std::pow (2.0, (voiceCentre + half - 69.0) / 12.0);
+            lo = std::clamp ((int) std::floor (dsr / fHi), tauMin, tauMax - 3);
+            hi = std::clamp ((int) std::ceil (dsr / fLo), lo + 2, hi);
+        }
+        float wmin = 1e30f; int wbest = lo;
+        for (int tau = lo; tau <= hi; ++tau) if (dprime[(size_t) tau] < wmin) { wmin = dprime[(size_t) tau]; wbest = tau; }
+        // The first clear dip wins over a slightly deeper one further out. When the voice sits on a chord or
+        // a bass note in the bleed, the whole mix only repeats after several of the voice's cycles, which
+        // would otherwise read as a note far below the one sung.
+        const float pickThr = std::max (0.15f, std::min (wmin + 0.12f, 0.3f));
+        int best = wbest;
+        for (int tau = lo; tau <= hi; ++tau)
+            if (dprime[(size_t) tau] < pickThr)
             {
-                while (tau + 1 < tauMax && dprime[(size_t) tau + 1] < dprime[(size_t) tau]) ++tau;
+                while (tau + 1 <= hi && dprime[(size_t) tau + 1] < dprime[(size_t) tau]) ++tau;
                 best = tau; break;
             }
-        if (best < 0)
-        {
-            float mn = 1e30f; best = tauMin;
-            for (int tau = tauMin; tau < tauMax; ++tau) if (dprime[(size_t) tau] < mn) { mn = dprime[(size_t) tau]; best = tau; }
-            // no clear dip: prefer a shorter period that fits almost as well (avoids octave-low slips)
-            for (int k = 3; k >= 2; --k)
-            {
-                const int c = best / k;
-                if (c - 2 < tauMin) continue;
-                int cb = c;
-                for (int t = c - 2; t <= c + 2; ++t) if (dprime[(size_t) t] < dprime[(size_t) cb]) cb = t;
-                if (dprime[(size_t) cb] < mn * 1.2f + 0.04f) { best = cb; break; }
-            }
-        }
         // octave check: when the voice's fundamental is weak (a vowel whose first resonance sits on the
         // 2nd harmonic), half the true period can dip below the threshold first. If twice (or three
-        // times) the chosen period fits clearly better, that is the real pitch.
+        // times) the chosen period fits clearly better, that is the real pitch, unless the voice's upper
+        // harmonics already repeat cleanly at the shorter period (then the longer one is bleed lining up).
         {
             const int base = best;
             float bestD = dprime[(size_t) base];
+            const float baseFit = upperFit ((double) base, start, win * decim);
             for (int k = 2; k <= 3; ++k)
             {
                 const int c = base * k, r = std::max (2, c / 30);
-                if (c + r >= tauMax) break;
+                if (c + r > hi) break;
                 int cb = c;
                 for (int t = c - r; t <= c + r; ++t) if (dprime[(size_t) t] < dprime[(size_t) cb]) cb = t;
+                // a near perfect repeat at the longer period is the voice itself (nothing in bleed repeats that cleanly)
+                const bool clearlyLonger = dprime[(size_t) cb] < 0.06f && dprime[(size_t) cb] < 0.35f * dprime[(size_t) base];
+                if (! clearlyLonger && shortIsVoice (baseFit, upperFit ((double) cb, start, win * decim), focus)) continue;
                 if (dprime[(size_t) cb] < 0.5f * dprime[(size_t) base] - 0.02f && dprime[(size_t) cb] < bestD) { best = cb; bestD = dprime[(size_t) cb]; }
+            }
+        }
+        // The voice above the bleed. When the whole mix picks a period that the voice's upper harmonics
+        // don't support, look for the shorter period that they do: either a whole fraction of it (the
+        // backing lining up with the voice every few cycles) or any other clear dip.
+        float bestFit = upperFit ((double) best, start, win * decim);
+        {
+            bool moved = false;
+            for (int k = 4; k >= 3 && ! moved; --k)   // not 2: half the period is where octave slips come from
+            {
+                const int c = (int) std::lround ((double) best / k), r = std::max (1, c / 25);
+                if (c - r < lo) continue;
+                int cb = c;
+                for (int t = c - r; t <= c + r; ++t) if (dprime[(size_t) t] < dprime[(size_t) cb]) cb = t;
+                if (dprime[(size_t) cb] > 0.5f) continue;
+                const float fs = upperFit ((double) cb, start, win * decim);
+                if (shortIsVoice (fs, bestFit, focus) && fs < 0.15f) { best = cb; bestFit = fs; moved = true; }
+            }
+            // Half the period, only when that puts the reading back where this singer has been singing:
+            // a chord or bass note an octave under the voice is the usual cause of a low slip.
+            if (! moved && rangeValid)
+            {
+                const int c = (int) std::lround ((double) best / 2), r = std::max (1, c / 25);
+                if (c - r >= lo)
+                {
+                    int cb = c;
+                    for (int t = c - r; t <= c + r; ++t) if (dprime[(size_t) t] < dprime[(size_t) cb]) cb = t;
+                    const double mBest = 69.0 + 12.0 * std::log2 (dsr / (double) best / 440.0);
+                    const double mHalf = mBest + 12.0;
+                    if (dprime[(size_t) cb] < 0.35f && std::abs (mHalf - voiceCentre) + 3.0 < std::abs (mBest - voiceCentre))
+                    {
+                        const float fs = upperFit ((double) cb, start, win * decim);
+                        if (shortIsVoice (fs, bestFit, focus)) { best = cb; bestFit = fs; moved = true; }
+                    }
+                }
+            }
+            if (! moved && bestFit > 0.25f)
+            {
+                int pickT = -1; float pickF = 0.12f; int tried = 0;
+                for (int tau = std::max (lo, 1); tau < best && tried < 6; ++tau)
+                {
+                    const float d = dprime[(size_t) tau];
+                    if (d < 0.5f && d <= dprime[(size_t) tau - 1] && d <= dprime[(size_t) tau + 1])
+                    {
+                        ++tried;
+                        const float fs = upperFit ((double) tau, start, win * decim);
+                        if (fs >= 0 && fs < pickF) { pickF = fs; pickT = tau; }
+                    }
+                }
+                if (pickT > 0) { best = pickT; bestFit = pickF; }
+            }
+        }
+        // Stay on the note being sung. While a note is held, the bleed under it can make a whole multiple
+        // of its period (an octave or a 12th below) look slightly cleaner than the voice itself. If the
+        // note just heard still fits well, keep it.
+        if (lastGoodPeriod > 0 && sinceVoiced <= 2)
+        {
+            const double gp = lastGoodPeriod / decim;
+            const int c = (int) std::lround (gp), r = std::max (2, (int) std::lround (gp * 0.06));
+            if (c - r >= tauMin && c + r < tauMax && best > c + r)   // only a reading lower than the held note; a leap up is always taken
+            {
+                int cb = c;
+                for (int t = c - r; t <= c + r; ++t) if (dprime[(size_t) t] < dprime[(size_t) cb]) cb = t;
+                const float keep = 0.12f + 0.18f * focus;   // how much worse the held note may fit and still win
+                // ...but only if the voice's upper harmonics really repeat at the held note. If they don't,
+                // the held reading was half the real period (a jump to the octave above) and the lower one is right.
+                const bool heldIsVoice = shortIsVoice (upperFit ((double) cb, start, win * decim), upperFit ((double) best, start, win * decim), focus);
+                const bool clearlyLonger = dprime[(size_t) best] < 0.06f && dprime[(size_t) best] < 0.35f * dprime[(size_t) cb];
+                if (heldIsVoice && ! clearlyLonger && cb > tauMin && cb < tauMax - 1 && dprime[(size_t) cb - 1] >= dprime[(size_t) cb] && dprime[(size_t) cb + 1] >= dprime[(size_t) cb]
+                    && dprime[(size_t) cb] < 0.4f && dprime[(size_t) cb] < dprime[(size_t) best] + keep)
+                    best = cb;
             }
         }
         float period = (float) best, dmin = dprime[(size_t) best];
@@ -476,11 +621,23 @@ private:
             if (std::abs (den) > 1e-9f) period += std::clamp (0.5f * (y0 - y2) / den, -0.5f, 0.5f);
         }
 
-        // level gate: ignore quiet room noise and bleed
-        const float rms = (float) std::sqrt (energy);
-        envMax = std::max (rms, envMax * 0.9985f);
-        const bool loud = rms > 0.0008f && rms > envMax * 0.03f;
-        bool voiced = loud && dmin < 0.25f;
+        // Level gate: the voice is the loudest thing on a vocal track, so anything well under the singing
+        // (room noise, bleed and echo between phrases) is not sung. Ignore background raises the bar.
+        // Once the singing level is known the gate follows it: a new note has to start within openDb of
+        // how loud the singer usually is, and an ongoing note may fade a further 12 dB before it stops.
+        const float gateDb = 30.0f - 14.0f * focus;
+        float gate = envMax * std::pow (10.0f, -gateDb / 20.0f);
+        if (rangeValid)
+        {
+            const float openDb = 30.0f - 12.0f * focus + (lastVoiced[2] ? 10.0f : 0.0f);   // the usual level, not the loudest
+            gate = std::max (gate, centreLevel * std::pow (10.0f, -openDb / 20.0f));
+        }
+        const bool loud = rms > 0.0008f && rms > gate;
+        const float clarityMax = 0.33f - 0.16f * focus;
+        // Bleed makes the whole mix less regular even while the voice is perfectly steady; if the voice's
+        // own upper harmonics repeat cleanly, it is being sung.
+        const float bestFitNow = upperFit ((double) best, start, win * decim);
+        bool voiced = loud && (dmin < clarityMax || (dmin < 0.5f && bestFitNow >= 0 && bestFitNow < 0.1f - 0.04f * focus));
 
         period *= (float) decim;
         // median of three to remove single-frame octave slips
@@ -491,11 +648,138 @@ private:
             float a = lastPeriods[0], b = lastPeriods[1], c = lastPeriods[2];
             period = std::max (std::min (a, b), std::min (std::max (a, b), c));
         }
+        auto midiOf = [this] (float per) { return (float) (69.0 + 12.0 * std::log2 (sr / per / 440.0)); };
+
+        // Echo: a note that starts out of nowhere at the pitch of something sung a moment ago, and much
+        // quieter than it was, is that note coming back off the walls or the delay, not new singing.
+        // (Not the last 0.15 s: a new note sliding up or down out of the one before passes through its pitch.)
+        {
+            const float m = midiOf (period);
+            const bool newNote = voiced && (! lastVoiced[1] || std::abs (m - prevM) > 0.8f);
+            const float stepM = std::abs (m - prevM);
+            prevM = m;
+            noteFrames = (voiced && ! newNote) ? noteFrames + 1 : (voiced ? 1 : 0);
+            if (! loud) echoCleared = false;
+            if (newNote && ! echoLock && ! echoCleared)
+            {
+                const float needDb = 4.0f + 8.0f * focus;
+                const float quieter = std::pow (10.0f, needDb / 20.0f);
+                const int back0 = (int) (0.15 * sr / hop), back1 = (int) (1.2 * sr / hop);
+                for (int k = back0; k <= back1 && k < (int) echoHist.size(); ++k)
+                {
+                    const auto& h = echoHist[(size_t) ((echoPos - k + (int) echoHist.size() * 4) % (int) echoHist.size())];
+                    if (h.level > 0 && std::abs (h.midi - m) < 0.25f && h.level > rms * quieter) { echoLock = true; echoLevel = h.level; echoMidi = m; echoFloor = rms; echoTail = false; echoAge = k; echoMisses = 0; break; }
+                }
+            }
+            // The end of a note: once it has faded well under how loud it was sung, what is left is its
+            // tail ringing in the room or the delay. Stop there, and treat that pitch as echo until the
+            // singer starts something new.
+            if (voiced && lastVoiced[1] && ! echoLock)
+            {
+                notePeak = std::max (notePeak, rms);
+                const float relDb = 16.0f - 8.0f * focus;
+                if (newNote) notePeak = rms;   // a new note (also sung straight on from the last one) starts its own peak
+                if (rms < notePeak * std::pow (10.0f, -relDb / 20.0f)) { echoLock = true; echoLevel = notePeak; echoMidi = m; echoFloor = rms; echoTail = true; }
+            }
+            else if (voiced && ! echoLock) notePeak = rms;
+            if (echoLock)
+            {
+                if (! loud) echoLock = false;
+                else if (! echoTail)
+                {
+                    // A delay repeats what was sung exactly that long ago, moment by moment. Once this stops
+                    // following the moment it was matched to, it is new singing.
+                    bool follows = false, known = false;
+                    for (int k = echoAge - 2; k <= echoAge + 2 && ! follows; ++k)
+                    {
+                        if (k < 1 || k >= (int) echoHist.size()) continue;
+                        const auto& h = echoHist[(size_t) ((echoPos - k + (int) echoHist.size() * 4) % (int) echoHist.size())];
+                        if (h.level <= 0) continue;   // nothing clear was sung then: can't tell
+                        known = true;
+                        follows = h.level > rms && std::abs (h.midi - m) < 0.3f;
+                    }
+                    echoMisses = (! known || follows) ? 0 : echoMisses + 1;
+                    // ...and once sung out, an echo stays much quieter than what it repeats
+                    if (echoMisses >= 4 || rms * std::pow (10.0f, (4.0f + 8.0f * focus) / 20.0f) > echoLevel) { echoLock = false; echoCleared = true; }
+                }
+                // Sung after all (don't catch it again): a tail that swells back up, or a note caught at its
+                // soft start that, once sung out, is no longer much quieter than what it seemed to echo.
+                else if (rms > echoLevel * (echoTail ? 0.7f : std::pow (10.0f, -(4.0f + 8.0f * focus) / 20.0f))) { echoLock = false; echoCleared = true; }
+                else if (std::abs (m - echoMidi) > 0.4f)
+                {
+                    // the tail moved to another pitch: still echo if that pitch was also sung a moment ago, louder
+                    echoLock = false;
+                    const float quieter = std::pow (10.0f, (4.0f + 8.0f * focus) / 20.0f);
+                    const int back0 = (int) (0.15 * sr / hop), back1 = (int) (1.2 * sr / hop);
+                    for (int k = back0; k <= back1 && k < (int) echoHist.size(); ++k)
+                    {
+                        const auto& h = echoHist[(size_t) ((echoPos - k + (int) echoHist.size() * 4) % (int) echoHist.size())];
+                        if (h.level > 0 && std::abs (h.midi - m) < 0.25f && h.level > rms * quieter) { echoLock = true; echoLevel = h.level; echoMidi = m; echoFloor = rms; echoTail = false; break; }
+                    }
+                }
+                if (echoLock) { voiced = false; if (! echoTail) notePeak = 0; }   // a note that comes out of an echo caught at its start has its own peak
+            }
+            // only the settled middle of a note is remembered: its sliding start and end are where the
+            // next note (sung, not echoed) passes through on its way in
+            const bool settled = noteFrames >= (int) (0.06 * sr / hop) && stepM < 0.15f;
+            auto& slot = echoHist[(size_t) (echoPos % (int) echoHist.size())];
+            slot.midi = m; slot.level = (voiced && 1.0f - dmin > 0.7f && settled) ? rms : 0.0f;
+            ++echoPos;
+        }
+
+        // A sudden leap away from the note being sung has to be heard twice in a row before the harmony
+        // follows it, so one moment of bleed or echo can't throw the harmony onto a wrong note.
+        bool held = false;
+        if (voiced && lastGoodPeriod > 0 && sinceVoiced <= 3)
+        {
+            const float m = midiOf (period);
+            if (std::abs (m - lastGoodMidi) > 2.5f)
+            {
+                if (jumpCount > 0 && std::abs (m - jumpMidi) < 0.7f) ++jumpCount; else { jumpCount = 1; jumpMidi = m; }
+                const int confirm = 1 + (int) std::lround (2.0f * focus);
+                if (jumpCount < confirm) { period = lastGoodPeriod; held = true; }
+            }
+            else jumpCount = 0;
+        }
+        // Hold the note through a short unclear moment (a drum hit or echo masking the voice) instead of
+        // dropping out and back in, which is what makes harmonies flutter.
+        const int maxHold = (int) std::lround ((0.02 + 0.06 * focus) * sr / hop);
+        if (! voiced && lastGoodPeriod > 0 && sinceVoiced < maxHold && rms > gate * 0.5f)
+        {
+            voiced = true; held = true; period = lastGoodPeriod;
+        }
+        if (voiced && ! held) { lastGoodPeriod = period; lastGoodMidi = midiOf (period); }
+        if (voiced && ! held) sinceVoiced = 0; else if (! voiced) sinceVoiced = std::min (sinceVoiced + 1, 100000);
+        else ++sinceVoiced;
+
+        // Learn where the singer is: clear, loud moments only (bleed sits under the voice).
+        if (voiced && ! held && 1.0f - dmin > 0.8f)
+        {
+            const float m = midiOf (period);
+            if (! rangeValid || takeOver) { voiceCentre = m; centreLevel = rms; rangeValid = true; }
+            else if (rms > centreLevel * 0.3f) { voiceCentre += 0.02f * (m - voiceCentre); centreLevel += 0.02f * (rms - centreLevel); }
+        }
+
+        // the grains' low cut follows the voice: a little under its own pitch
+        if (voiced)
+        {
+            const double f0 = sr / period;
+            srcFc += 0.3 * (std::clamp (0.45 * f0, 50.0, 200.0) - srcFc);
+            setSrcCutoff (srcFc);
+        }
+
+        // S, T and breaths: bright, and not far under the singing. Bleed between phrases is neither.
+        const double rmsFull = std::sqrt (eFull / std::max (1, hop));
+        envMaxFull = std::max ((float) rmsFull, envMaxFull * 0.9985f);
+        const bool bright = eFull > 0 && eHf / eFull > 0.35;
+        const float consonant = (! voiced && bright && rmsFull > envMaxFull * std::pow (10.0f, -(28.0f - 10.0f * focus) / 20.0f)) ? 1.0f : 0.0f;
+        eFull = eHf = 0;
 
         PitchFrame f;
         f.time = w - (int64_t) tauMax * decim;
         f.voiced = voiced;
         f.clarity = 1.0f - dmin;
+        f.consonant = consonant;
         f.period = voiced ? period : unvoicedPeriod;
         f.midi = voiced ? (float) (69.0 + 12.0 * std::log2 (sr / period / 440.0)) : (frameCount > 0 ? latestFrame().midi : 60.0f);
         if (voiced)
@@ -655,7 +939,8 @@ private:
         Grain g;
         g.s = s;
         double ratio = 1.0, phi = 1.0, P = unvoicedPeriod;
-        float gain = settings.consonants;
+        // between notes only the singer's own S, T and breaths go into the harmonies, never bleed or echo
+        float gain = settings.consonants * std::max (f.consonant, 1.0f - 2.0f * std::clamp (settings.focus, 0.0f, 1.0f));
         if (f.voiced && active)
         {
             P = f.period;
@@ -681,12 +966,30 @@ private:
         double h = P / phi / std::pow (std::max (1.0, ratio), kGrainShrink);
         h = std::min (h, (s - g.a - 2.0) / (1.0 + phi));
         h = std::max (h, 4.0);
-        g.h = h; g.phi = phi; g.spacing = spacing;
+        g.ratio = ratio;
+        g.h = h; g.phi = phi; g.spacing = spacing; g.P = (m.voiced && m.period > 0) ? (double) m.period : P;
         g.gain = gain * (float) (spacing / h);   // keeps each cycle's level the same however the grains overlap
         g.voiced = f.voiced && active;
         if (! active) g.gain = 0.0f;
         vs.g = g;
         vs.pending = true;
+    }
+
+    float readSrc (double pos) const
+    {
+        const int64_t i = (int64_t) std::floor (pos);
+        const float fr = (float) (pos - (double) i);
+        const float y0 = src[(size_t) ((i - 1) & kMask)], y1 = src[(size_t) (i & kMask)],
+                    y2 = src[(size_t) ((i + 1) & kMask)], y3 = src[(size_t) ((i + 2) & kMask)];
+        const float c1 = 0.5f * (y2 - y0), c2 = y0 - 2.5f * y1 + 2.0f * y2 - 0.5f * y3, c3 = 0.5f * (y3 - y0) + 1.5f * (y1 - y2);
+        return ((c3 * fr + c2) * fr + c1) * fr + y1;
+    }
+
+    void setSrcCutoff (double fc)
+    {
+        srcFc = fc;
+        srcHp1.design (Biquad::HighPass, fc, 0.5412, sr);
+        srcHp2.design (Biquad::HighPass, fc, 1.3066, sr);
     }
 
     float readRaw (double pos) const
@@ -709,12 +1012,26 @@ private:
         const double inv = kPi / g.h;
         // read the windowed grain and take out its average, so short grains (big upward shifts)
         // add no low rumble or thump
+        // Cleaner voice: on sung notes each grain is blended with the same moment one cycle earlier and
+        // one cycle later. The voice repeats from cycle to cycle and adds up; bleed and echo don't line
+        // up with the voice's cycles and partly cancel, so less of the backing gets pitch shifted.
+        // Far above the voice (an octave and a 5th) the harmony is built from the voice's upper harmonics
+        // only, which this cleaning would thin out, so those grains read the voice as it is.
+        const bool far = g.ratio > 2.2;
+        const float blend = g.voiced && ! far ? 0.6f * std::clamp (settings.focus, 0.0f, 1.0f) : 0.0f;
+        const bool ahead = g.a + g.P + g.h * g.phi < g.s - 4.0;
         double sw = 0, swx = 0;
         for (int j = 0; j < len; ++j)
         {
             const double u = (double) (m0 + j) - g.s;
             const float wv = (float) (0.5 * (1.0 + std::cos (u * inv)));
-            const float x = readRaw (g.a + u * g.phi);
+            const double pos = g.a + u * g.phi;
+            float x = far ? readRaw (pos) : readSrc (pos);
+            if (blend > 0.0f)
+            {
+                const float xb = readSrc (pos - g.P), xf = ahead ? readSrc (pos + g.P) : xb;
+                x = (1.0f - blend) * x + 0.5f * blend * (xb + xf);
+            }
             grainWin[(size_t) j] = wv; grainBuf[(size_t) j] = x;
             sw += wv; swx += (double) wv * x;
         }
@@ -725,13 +1042,21 @@ private:
 
     double sr = 48000;
     int tauMax = 740, tauMin = 40, win = 740, hop = 240, latencySamples = 1600, decim = 3;
-    float unvoicedPeriod = 240, envCoef = 0.001f, matchCoef = 0.0003f;
+    float unvoicedPeriod = 240, envCoef = 0.001f, matchCoef = 0.0003f, fastCoef = 0.002f;
     FFT fft;
     std::vector<float> fre, fim, seg, dprime, specRe, specIm;
     std::vector<double> cum;
-    std::vector<float> raw, det, grainBuf, grainWin;
+    std::vector<float> raw, det, src, vb, grainBuf, grainWin;
     int64_t w = 0, nextHop = 0;
-    Biquad detHp, detLp1, detLp2;
+    Biquad detHp, detHp2, detLp1, detLp2, hfHp, srcHp1, srcHp2, vbHp1, vbHp2, vbLp;
+    double srcFc = 60.0, eFull = 0, eHf = 0;
+    float envMaxFull = 0;
+    // bleed and echo handling: the singer's usual pitch, the last clearly sung period, held moments
+    bool rangeValid = false; float voiceCentre = 60, centreLevel = 0;
+    float lastGoodPeriod = 0, lastGoodMidi = 0, jumpMidi = 0; int jumpCount = 0, sinceVoiced = 1000;
+    int holdHops = 0;
+    struct EchoSlot { float midi = 0, level = 0; };
+    std::vector<EchoSlot> echoHist; int echoPos = 0; bool echoLock = false; float echoLevel = 0, echoMidi = 0, echoFloor = 0, notePeak = 0, prevM = 0; bool echoCleared = false, echoTail = false; int echoAge = 0, echoMisses = 0, noteFrames = 0;
     std::vector<PitchFrame> frames; int64_t frameCount = 0;
     float lastPeriods[3] {}; bool lastVoiced[3] {};
     int heldNote = -1, centreNote = -1;

@@ -35,6 +35,7 @@ If it ever sounds wrong, it is almost always the key. Set the key again, or choo
 - **Humanize:** on long held notes, leaves your natural drift alone and only fixes the overall pitch.
 - **Keep slides:** lets scoops into notes and slides between notes through, so they don't sound stepped.
 - **Vibrato:** how much of your own vibrato stays. 100% keeps it, 0% irons it flat.
+- **Ignore background:** for vocals with the track or an echo bleeding in. Higher leaves the echo, the track and quiet tails untuned, so they pass through as recorded instead of warbling. Lower tunes soft, breathy singing more. 50% suits most takes.
 - **Character:** changes the tone of the voice (darker or brighter, bigger or smaller) without changing the notes.
 - **Shift:** moves the whole vocal up or down in semitones, keeping your tone (12 is an octave).
 - **Robot:** blends in a synth voice that sings your words at the tuned pitch (the Daft Punk sound).

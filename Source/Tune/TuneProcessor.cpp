@@ -97,6 +97,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout VocalTuneProcessor::createLa
         return String (word) + ", " + num + " ms";
     });
     addF ("humanize", "Humanize", { 0.0f, 100.0f }, 50.0f, pct);
+    addF ("focus", "Ignore background", { 0.0f, 100.0f }, 50.0f, pct);
     addF ("flex", "Keep Slides", { 0.0f, 100.0f }, 35.0f, pct);
     addF ("vibrato", "Vibrato", { 0.0f, 100.0f }, 100.0f, [] (float v, int)
     {
@@ -143,6 +144,7 @@ VocalTuneProcessor::VocalTuneProcessor()
     p_robot = state.getRawParameterValue ("robot");
     p_mix = state.getRawParameterValue ("mix");
     p_voice = state.getRawParameterValue ("voice");
+    p_focus = state.getRawParameterValue ("focus");
     for (int i = 0; i < 12; ++i) p_notes[(size_t) i] = state.getRawParameterValue ("note_" + juce::String (i));
     for (auto& a : histIn) a.store (0.0f);
     for (auto& a : histOut) a.store (0.0f);
@@ -183,6 +185,9 @@ void VocalTuneProcessor::prepareToPlay (double sampleRate, int)
     updateCorrDelay();
     dryLine.clear(); dryW = 0;
     voiced = false; unvoicedHops = 0; target = -1; corr = corrPrev = corrTarget = 0; sinceHop = 0; hopCount = 0;
+    echoHist.assign ((size_t) std::ceil (1.3 / hopSec), EchoSlot {}); echoPos = 0;
+    segActive = echoLock = tailLock = false; segMidi = 0; notePeakDb = -200; echoDb = -200; singDb = -200; segHops = 0;
+    rangeMidi = 0; rangeSecs = 0; detector.setPreferred (0, 0, 0);
     wetMix = 0; origMix = hearOriginal.load() ? 1.0f : 0.0f;
     c_voiced = (float) (1 - std::exp (-1.0 / (0.006 * sr)));
     c_orig = (float) (1 - std::exp (-1.0 / (0.010 * sr)));
@@ -243,9 +248,85 @@ void VocalTuneProcessor::updateCorrDelay()
     corrDelay = juce::jlimit (0, (int) corrRing.size() - 1, d);
 }
 
-// One control step (every ~2.7 ms): pick the note, work out how far to move the pitch.
-void VocalTuneProcessor::control (const vt::PitchDetector::Result& r)
+
+// Ignore background. A vocal mic also picks up the track and the room. Three things here are not the
+// singer and are left untuned (the voice passes through as recorded):
+//  - anything well under the singer's usual level (bleed and room noise between phrases),
+//  - a note that starts at the pitch of something sung a moment ago and much quieter (an echo),
+//  - the tail after a note has died well down from its peak (reverb and echo hanging on).
+// The Ignore background control sets how far under the singing each of these has to be.
+vt::PitchDetector::Result VocalTuneProcessor::screen (const vt::PitchDetector::Result& r)
 {
+    const float f = juce::jlimit (0.0f, 1.0f, p_focus->load() / 100.0f);
+    const int n = (int) echoHist.size();
+    EchoSlot slot;
+    vt::PitchDetector::Result out = r;
+    if (! r.voiced)
+    {
+        segActive = false; echoLock = false; tailLock = false; segHops = 0;
+    }
+    else
+    {
+        const float m = (float) vt::midiFromHz (sr / r.period);
+        const bool newNote = ! segActive || std::abs (m - segMidi) > 0.6f;
+        // level gate against the singer's usual level (a new note has to start closer to it)
+        const float gateDb = singDb > -150 ? singDb - (30.0f - 12.0f * f) - (segActive ? 10.0f : 0.0f) : -200.0f;
+        bool sung = r.rmsDb > gateDb;
+        if (newNote)
+        {
+            segMidi = m; segHops = 0; notePeakDb = r.rmsDb; tailLock = false; echoLock = false;
+            // echo: the same note sung 0.15 to 1.2 s ago, clearly louder than this
+            const float quieter = 4.0f + 8.0f * f;
+            const int from = (int) std::round (0.15 / hopSec), to = std::min (n - 1, (int) std::round (1.2 / hopSec));
+            for (int k = from; k <= to && sung; ++k)
+            {
+                const auto& h = echoHist[(size_t) ((echoPos - k + 2 * n) % n)];
+                if (h.db > -150 && std::abs (h.midi - m) < 0.3f && h.db > r.rmsDb + quieter) { echoLock = true; echoDb = h.db; break; }
+            }
+        }
+        else segMidi += 0.3f * (m - segMidi);
+        segActive = true; ++segHops;
+        if (echoLock && r.rmsDb > echoDb - 3.0f) echoLock = false;   // got as loud as the original: it's sung
+        // tail: died well down from the note's peak (echo and reverb hanging on after the singer stopped)
+        notePeakDb = std::max (notePeakDb, r.rmsDb);
+        if (! tailLock && r.rmsDb < notePeakDb - (16.0f - 8.0f * f)) { tailLock = true; tailMinDb = r.rmsDb; }
+        if (tailLock)
+        {
+            tailMinDb = std::min (tailMinDb, r.rmsDb);
+            if (r.rmsDb > tailMinDb + 8.0f) { tailLock = false; notePeakDb = r.rmsDb; }   // swelled back up: singing again
+        }
+        if (echoLock || tailLock) sung = false;
+        if (sung)
+        {
+            if (segHops * hopSec > 0.06) { slot.midi = m; slot.db = r.rmsDb; }
+        }
+        else out.voiced = false;
+    }
+    // The singer's level (follows the loud parts) and where their voice sits. Only the loudest
+    // moments teach it, so the quieter track bleeding in can't pull it down to the bass.
+    // Something much louder than anything so far (the singer coming in over the track) starts the learning again.
+    if (singDb > -150 && r.rmsDb > singDb + 6.0f) { rangeSecs = 0; detector.setPreferred (0, 0, 0); }
+    singDb = singDb < -150 ? r.rmsDb : singDb + (float) (1.0 - std::exp (-hopSec / (r.rmsDb > singDb ? 0.05 : 4.0))) * (r.rmsDb - singDb);
+    if (r.freePeriod > 0 && r.rmsDb > singDb - 6.0f && ! echoLock && ! tailLock)
+    {
+        const double fm = vt::midiFromHz (sr / r.freePeriod);
+        rangeSecs += hopSec;
+        if (rangeSecs < 1.0) rangeMidi += (fm - rangeMidi) * hopSec / rangeSecs;   // plain average at first
+        else rangeMidi += (1.0 - std::exp (-hopSec / 1.5)) * std::clamp (fm - rangeMidi, -3.0, 3.0);
+        if (rangeSecs > 1.0)
+        {
+            const double span = 15.0 - 6.0 * f;
+            detector.setPreferred (vt::hzFromMidi (rangeMidi - span), vt::hzFromMidi (rangeMidi + span), 0.45f - 0.15f * f);
+        }
+    }
+    if (n > 0) { echoPos = (echoPos + 1) % n; echoHist[(size_t) echoPos] = slot; }
+    return out;
+}
+
+// One control step (every ~2.7 ms): pick the note, work out how far to move the pitch.
+void VocalTuneProcessor::control (const vt::PitchDetector::Result& rIn)
+{
+    const vt::PitchDetector::Result r = screen (rIn);
     const double shift = (double) p_shift->load();
     corrPrev = corr;
     if (r.voiced)

@@ -98,7 +98,7 @@ inline int nearestAllowed (double midi, uint16_t mask)
 class PitchDetector
 {
 public:
-    struct Result { bool voiced = false; double period = 0; float clarity = 0; float rmsDb = -120; };
+    struct Result { bool voiced = false; double period = 0; float clarity = 0; float rmsDb = -120; double freePeriod = 0; };
 
     void prepare (double sampleRate, double absoluteMinHz)
     {
@@ -178,11 +178,30 @@ public:
                 while (t + 1 < maxTau && diff[(size_t) t + 1] < diff[(size_t) t]) ++t;
                 tau = t; break;
             }
+        bool weak = false;
         if (tau < 0)
         {
             int best = minTau;
             for (int t = minTau; t < maxTau; ++t) if (diff[(size_t) t] < diff[(size_t) best]) best = t;
             if (diff[(size_t) best] < (wasVoiced ? 0.35f : 0.25f)) tau = best;
+            else if (prefMaxTau > 0) { tau = best; weak = true; }   // too unclear, unless it's the track and the voice is in range
+        }
+        // The singer's own range (learned while they sing): a reading far outside it is usually the bass or
+        // chords of the track leaking in. Look for the voice inside the range instead.
+        if (tau >= minTau && ! weak) r.freePeriod = (double) tau * D;   // what it reads with no range
+        if (weak && tau >= prefMinTau && tau <= prefMaxTau) tau = -1;
+        else if (prefMaxTau > 0 && tau >= 0 && (tau < prefMinTau || tau > prefMaxTau))
+        {
+            // the first clear dip in the range (the shortest period, as above), so it can't land an octave low
+            int best = -1;
+            const int hiT = std::min (maxTau - 1, prefMaxTau);
+            for (int t = std::max (minTau, prefMinTau); t <= hiT; ++t)
+                if (diff[(size_t) t] < prefLimit)
+                {
+                    while (t + 1 <= hiT && diff[(size_t) t + 1] < diff[(size_t) t]) ++t;
+                    best = t; break;
+                }
+            tau = best;
         }
         if (tau < 0 || tau <= minTau - 1) { wasVoiced = false; return r; }
         r.clarity = 1.0f - diff[(size_t) tau];
@@ -200,6 +219,16 @@ public:
     }
 
     int windowFull() const { return (W + maxTau) * D; }   // samples of history used
+
+    // Where the singer's voice is expected (Hz); outside it the reading looks for the voice instead.
+    // minHz <= 0 turns it off. limit: how unclear a reading inside the range may be and still count.
+    void setPreferred (double minHz, double maxHz, float limit)
+    {
+        if (minHz <= 0) { prefMinTau = prefMaxTau = 0; return; }
+        prefMinTau = std::max (minTau, (int) std::floor (fsd / maxHz));
+        prefMaxTau = std::min (maxTau - 1, (int) std::ceil (fsd / minHz));
+        prefLimit = limit;
+    }
 
 private:
     double fullDiff (int tau, int Wf) const
@@ -241,6 +270,7 @@ private:
     int64_t fw = 0, dw = 0; int fullMask = 0, decMask = 0, phase = 0;
     Biquad aa1, aa2, hp;
     bool wasVoiced = false;
+    int prefMinTau = 0, prefMaxTau = 0; float prefLimit = 0.4f;
 };
 
 // ---------------------------------------------------------------- pitch shifting (TD-PSOLA)

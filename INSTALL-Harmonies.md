@@ -25,7 +25,7 @@ sudo xattr -dr com.apple.quarantine /Library/Audio/Plug-Ins/VST3/"Harmonies.vst3
 1. Set **Key** and **Scale** to your song, or press **Find key** and play about 10 seconds of the vocal. It sets the key for you.
 2. Pick a preset, or choose an **Interval** for each voice: 3rd, 5th, 9th, octave and more, above or below. Leave a voice on **Off** to mute it.
 3. **Level** and **Pan** set each voice's volume and place in the stereo field. **Tone** makes a voice lighter or deeper without changing its note.
-4. **Tune** pulls the harmonies onto the exact note. **Humanize** adds a little looseness so stacked voices sound like separate takes. **Breaths and S** sets how much breath and S sound goes into the harmonies. **Low cut** keeps the harmonies from getting muddy.
+4. **Tune** pulls the harmonies onto the exact note. **Humanize** adds a little looseness so stacked voices sound like separate takes. **Breaths and S** sets how much breath and S sound goes into the harmonies. **Low cut** keeps the harmonies from getting muddy. **Ignore background** is for vocals with the track or an echo bleeding in: higher makes the harmonies follow only your clear singing (no rumble or warble from the background) and stay quiet between phrases, lower follows soft, breathy singing more. 50% suits most takes.
 5. **Lead** and **Harmonies** in Mix set the balance. Turn **Lead** all the way down to hear only the harmonies, for example on a separate return track.
 
 ## Good to know

@@ -79,6 +79,8 @@ public:
 
 private:
     void control (const vt::PitchDetector::Result& r);
+    // Ignore background: decides whether a pitch reading is the singer, or the track and echo leaking in
+    vt::PitchDetector::Result screen (const vt::PitchDetector::Result& r);
     void sideChainSample (float x);
 
     double sr = 48000.0;
@@ -101,6 +103,12 @@ private:
     double corr = 0, corrPrev = 0, corrTarget = 0; int sinceHop = 0;
     double outMidi = 60, outPrev = 60, noteTime = 0, vibDepth2 = 0, longCenter = 60, phraseTime = 0; int jumpHops = 0;
     std::array<double, 16> recentIn {}; int recentW = 0, recentN = 0;
+    // background screening state
+    struct EchoSlot { float midi = 0, db = -200; };
+    std::vector<EchoSlot> echoHist; int echoPos = 0;
+    bool segActive = false, echoLock = false, tailLock = false;
+    float segMidi = 0, notePeakDb = -200, tailMinDb = 0, echoDb = -200, singDb = -200; int segHops = 0;
+    double rangeMidi = 0, rangeSecs = 0;   // the singer's usual pitch, learned as they sing
     // the correction is delayed so it lines up with the moment of the voice being shifted
     std::vector<float> corrRing; int corrW = 0, corrDelay = 0;
     void updateCorrDelay();
@@ -119,7 +127,7 @@ private:
     std::atomic<float>* p_key {}; std::atomic<float>* p_scale {}; std::atomic<float>* p_speed {};
     std::atomic<float>* p_humanize {}; std::atomic<float>* p_flex {}; std::atomic<float>* p_vibrato {};
     std::atomic<float>* p_formant {}; std::atomic<float>* p_shift {}; std::atomic<float>* p_robot {};
-    std::atomic<float>* p_mix {}; std::atomic<float>* p_voice {};
+    std::atomic<float>* p_mix {}; std::atomic<float>* p_voice {}; std::atomic<float>* p_focus {};
     std::array<std::atomic<float>*, 12> p_notes {};
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (VocalTuneProcessor)

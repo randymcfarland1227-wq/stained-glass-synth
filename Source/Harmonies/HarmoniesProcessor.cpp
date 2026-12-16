@@ -96,6 +96,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout HarmoniesProcessor::createLa
     add ("tune",       "Tune",          { 0.0f, 1.0f }, 0.70f, pct);
     add ("humanize",   "Humanize",      { 0.0f, 1.0f }, 0.25f, pct);
     add ("consonants", "Breaths and S", { 0.0f, 1.0f }, 0.35f, pct);
+    add ("focus",      "Ignore background", { 0.0f, 1.0f }, 0.50f, pct);
     add ("low_cut",    "Harmony Low Cut", lowCut, 120.0f, hz);
     add ("lead",       "Lead Level",    { -60.0f, 6.0f }, 0.0f, leadDb);
     add ("harmonies",  "Harmonies Level", { -24.0f, 12.0f }, 0.0f, db1);
@@ -110,7 +111,7 @@ HarmoniesProcessor::HarmoniesProcessor()
 {
     auto p = [this] (const juce::String& id) { auto* v = state.getRawParameterValue (id); jassert (v != nullptr); return v; };
     p_key = p ("key"); p_scale = p ("scale"); p_tune = p ("tune"); p_humanize = p ("humanize");
-    p_consonants = p ("consonants"); p_lead = p ("lead"); p_harm = p ("harmonies"); p_lowCut = p ("low_cut");
+    p_consonants = p ("consonants"); p_focus = p ("focus"); p_lead = p ("lead"); p_harm = p ("harmonies"); p_lowCut = p ("low_cut");
     for (int v = 0; v < kVoices; ++v)
     {
         p_int[v] = p (voiceId (v, "interval")); p_level[v] = p (voiceId (v, "level"));
@@ -161,6 +162,7 @@ void HarmoniesProcessor::readSettings()
     s.tune = p_tune->load();
     s.humanize = p_humanize->load();
     s.consonants = p_consonants->load();
+    s.focus = p_focus->load();
     for (int v = 0; v < kVoices; ++v)
     {
         s.voices[(size_t) v].interval = (int) p_int[v]->load();

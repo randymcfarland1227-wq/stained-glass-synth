@@ -8,6 +8,7 @@ on:
       - "cmake/VocalTune.cmake"
       - "Source/Common/**"
       - "tests/TuneTest.cpp"
+      - "tests/BleedMix.h"
       - "INSTALL-Tune.md"
       - ".github/workflows/build-tune.yml"
   workflow_dispatch:

@@ -93,6 +93,7 @@ HarmoniesEditor::HarmoniesEditor (HarmoniesProcessor& p)
     feel.add (st, "humanize", "Humanize", "Makes the voices sound like separate takes: each one a little late and drifting slightly. 0% is machine-tight.");
     feel.add (st, "consonants", "Breaths and S", "How much of your breaths and S, T, K sounds go into the harmonies. Lower keeps the stack smooth.");
     feel.add (st, "low_cut", "Low cut", "Thins the low end of the harmonies only, so they sit behind the lead.");
+    feel.add (st, "focus", "Ignore background", "For vocals with the track or an echo bleeding in behind them. Higher listens only to your clear singing, so the harmonies stop following the background (less rumble and warble), and goes quiet between phrases. Lower follows soft and breathy singing more. 50% suits most takes.");
     addAndMakeVisible (feel);
 
     mix.hover = hover;

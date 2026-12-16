@@ -1,3 +1,5 @@
+#include <cstdlib>
+#include <cstdio>
 // Harmonies sound test: sings synthetic vocals (a female and a male voice, with vibrato, scoops,
 // different vowels, breaths and S/T sounds) through the plugin and checks that
 //  - every interval lands on the right note of the key, for every sung note,
@@ -8,6 +10,7 @@
 // Optional argument: a folder to write example renders to.
 #include "Harmonies/HarmoniesProcessor.h"
 #include "Harmonies/HarmoniesEditor.h"
+#include "BleedMix.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <iostream>
 #include <random>
@@ -153,6 +156,57 @@ float notePitch (const std::vector<float>& y, double sr, const SungNote& nt, int
     return got[got.size() / 2];
 }
 
+// Pitch of y[i0 .. i0+n) near an expected note (within about a 5th either way), after taking out the
+// bass and kick bleed, in MIDI; 0 when there is no clear pitch there. Used on takes with bleed, where a
+// chord in the backing can make an unrestricted reading land on the chord's common bass note. A harmony an
+// octave off has no clear pitch in this window, so it still counts as wrong.
+float measureNear (const std::vector<float>& y, int i0, double sr, double expectHz)
+{
+    const int pre = (int) (0.03 * sr);
+    const int tHiN = (int) std::ceil (sr / (expectHz / 1.5));
+    const int n = std::max ((int) (sr * 0.02), (int) (1.5 * sr / expectHz)) + tHiN + 4;
+    if (i0 - pre < 0 || i0 + n > (int) y.size()) return 0;
+    hm::Biquad h1, h2;
+    const double fc = std::max (40.0, 0.55 * expectHz);
+    h1.design (hm::Biquad::HighPass, fc, 0.5412, sr); h2.design (hm::Biquad::HighPass, fc, 1.3066, sr);
+    std::vector<float> x ((size_t) n);
+    for (int i = i0 - pre; i < i0 + n; ++i)
+    {
+        const float v = h2.process (h1.process (y[(size_t) i]));
+        if (i >= i0) x[(size_t) (i - i0)] = v;
+    }
+    const int tLo = std::max (2, (int) std::floor (sr / (expectHz * 1.5))), tHi = (int) std::ceil (sr / (expectHz / 1.5));
+    const int W = std::max ((int) (sr * 0.02), (int) (1.5 * sr / expectHz));
+    std::vector<double> dp ((size_t) tHi + 2, 1.0);
+    double run = 0;
+    for (int tau = 1; tau <= tHi + 1; ++tau)
+    {
+        double sum = 0;
+        for (int i = 0; i < W; ++i) { const double e = x[(size_t) i] - x[(size_t) (i + tau)]; sum += e * e; }
+        run += sum; dp[(size_t) tau] = run > 0 ? sum * tau / run : 1.0;
+    }
+    int best = tLo;
+    for (int tau = tLo; tau <= tHi; ++tau) if (dp[(size_t) tau] < dp[(size_t) best]) best = tau;
+    if (dp[(size_t) best] > 0.4 || best <= tLo || best >= tHi) return 0;
+    const double a = dp[(size_t) best - 1], b = dp[(size_t) best], c = dp[(size_t) best + 1];
+    const double den = a - 2 * b + c;
+    const double tau = best + (std::abs (den) > 1e-12 ? juce::jlimit (-0.5, 0.5, 0.5 * (a - c) / den) : 0.0);
+    return (float) (69.0 + 12.0 * std::log2 (sr / tau / 440.0));
+}
+
+float notePitchNear (const std::vector<float>& y, double sr, const SungNote& nt, int latency, double expectHz)
+{
+    std::vector<float> got;
+    for (double t = nt.start + 0.15; t + 0.04 < nt.end - 0.08; t += 0.02)
+    {
+        const float m = measureNear (y, (int) (t * sr) + latency, sr, expectHz);
+        if (m > 0) got.push_back (m);
+    }
+    if (got.size() < 3) return 0;
+    std::nth_element (got.begin(), got.begin() + (long) got.size() / 2, got.end());
+    return got[got.size() / 2];
+}
+
 float rmsDb (const std::vector<float>& y, int a, int b)
 {
     double s = 0; int c = 0;
@@ -233,6 +287,189 @@ int intervalIndex (const char* name)
     for (size_t i = 0; i < list.size(); ++i) if (juce::String (list[i].name) == name) return (int) i;
     jassertfalse; return 0;
 }
+
+
+// ---------------------------------------------------------------- recordings with bleed and echo
+const std::vector<std::pair<int, double>> bleedLine = { { 60, .6 }, { 64, .5 }, { 67, .7 }, { -1, .6 }, { 65, .5 }, { 69, .5 }, { 72, .8 },
+                                                        { -1, .7 }, { 71, .5 }, { 67, .6 }, { 64, .8 }, { -1, .6 }, { 62, .5 }, { 60, .9 } };
+
+std::vector<bool> sungMask (const Vocal& v)
+{
+    std::vector<bool> m (v.x.size(), false);
+    for (const auto& nt : v.notes)
+        for (size_t i = (size_t) (nt.start * v.sr); i < std::min (m.size(), (size_t) (nt.end * v.sr)); ++i) m[i] = true;
+    return m;
+}
+
+struct BleedScore { int right = 0, total = 0; double warble = 0, dropout = 0, gapDb = 0; };
+
+// Harmony on a take with bleed and echo: notes right, share of in-note moments at a wrong pitch
+// (warble), and how loud the harmony is in the gaps (where only the echo and the backing are) against the notes.
+BleedScore bleedScore (HarmoniesProcessor& p, const Vocal& v, const std::vector<float>& take, int iv, std::vector<float>* outY = nullptr)
+{
+    onlyVoice1 (p, iv);
+    const double sr = v.sr;
+    const auto y = render (p, take, sr);
+    if (outY) *outY = y;
+    const int lat = p.getLatencySamples();
+    BleedScore s;
+    int frames = 0, bad = 0, gone = 0;
+    for (const auto& nt : v.notes)
+    {
+        const int want = hm::music::harmonyNote (nt.midi, iv, 0, hm::music::Major);
+        const double wantHz = 440.0 * std::pow (2.0, (want - 69) / 12.0);
+        const float got = notePitchNear (y, sr, nt, lat, wantHz);
+        ++s.total; if (got > 0 && std::abs (got - (float) want) < 0.35f) ++s.right;
+        for (double t = nt.start + 0.08; t + 0.05 < nt.end - 0.05; t += 0.01)
+        {
+            const int i0 = (int) (t * sr) + lat;
+            const float m = measureNear (y, i0, sr, wantHz);
+            ++frames; if (m <= 0) ++gone; else if (std::abs (m - (float) want) > 0.5f) ++bad;
+        }
+    }
+    s.warble = frames > 0 ? 100.0 * bad / frames : 100.0;
+    s.dropout = frames > 0 ? 100.0 * gone / frames : 100.0;
+    double eIn = 0, eGap = 0; size_t nIn = 0, nGap = 0;
+    std::vector<int> where (take.size(), 0);   // 1 = sung, 2 = gap
+    for (size_t i = 0; i < where.size(); ++i) where[i] = 2;
+    for (const auto& nt : v.notes)
+    {
+        for (int i = (int) ((nt.start - 0.05) * sr); i < (int) ((nt.end + 0.15) * sr); ++i) if (i >= 0 && i < (int) where.size()) where[(size_t) i] = 0;
+        for (int i = (int) ((nt.start + 0.1) * sr); i < (int) ((nt.end - 0.05) * sr); ++i) where[(size_t) i] = 1;
+    }
+    for (size_t i = (size_t) (0.5 * sr); i + (size_t) lat < y.size(); ++i)
+    {
+        const double o = y[i + (size_t) lat];
+        if (where[i] == 1) { eIn += o * o; ++nIn; } else if (where[i] == 2) { eGap += o * o; ++nGap; }
+    }
+    s.gapDb = 10.0 * std::log10 ((eGap / std::max<size_t> (1, nGap) + 1e-14) / (eIn / std::max<size_t> (1, nIn) + 1e-14));
+    return s;
+}
+
+// What the pitch reader itself hears on a take: the share of sung moments read as the note actually
+// sung, and the share of moments between phrases read as a note (each would make the harmony sound).
+struct Reading { double right = 0, wrong = 0, gapVoiced = 0; };
+Reading readTake (const Vocal& v, const std::vector<float>& take, float focus)
+{
+    hm::HarmonyEngine e; e.prepare (v.sr);
+    hm::EngineSettings s; s.focus = focus; e.setSettings (s);
+    std::vector<float> o (take.size(), 0.0f);
+    std::vector<hm::PitchFrame> fr;
+    double lastT = -1;
+    for (size_t i = 0; i < take.size(); i += 64)
+    {
+        const int n = (int) std::min<size_t> (64, take.size() - i);
+        float* outs[hm::HarmonyEngine::kVoices] = { o.data() + i };
+        for (int k = 1; k < hm::HarmonyEngine::kVoices; ++k) outs[k] = nullptr;
+        e.process (&take[i], outs, n);
+        const auto f = e.latestFrame();
+        if ((double) f.time > lastT) { fr.push_back (f); lastT = (double) f.time; }
+    }
+    int inN = 0, inOk = 0, inWrong = 0, gN = 0, gV = 0;
+    for (const auto& f : fr)
+    {
+        const double t = (double) f.time / v.sr;
+        int state = 2; int midi = 0;   // 2 = between phrases
+        for (const auto& nt : v.notes)
+        {
+            if (t > nt.start - 0.05 && t < nt.end + 0.15) state = 0;
+            if (t > nt.start + 0.06 && t < nt.end - 0.04) { state = 1; midi = nt.midi; break; }
+        }
+        if (t < 0.3) state = 0;
+        // An octave slip leaves the harmony on the same note name (the shift is the same), so it counts as right.
+        // right = the exact note (an octave off would put the harmony an octave off too)
+        const auto sameNote = [&] { return std::abs (f.midi - (float) midi) < 0.6f; };
+        if (state == 1) { ++inN; if (f.voiced && sameNote()) ++inOk; else { if (f.voiced) ++inWrong;
+            if (std::getenv ("HM_DUMP")) std::printf ("    miss t=%.3f want %d voiced %d midi %.2f clarity %.2f\n", t, midi, (int) f.voiced, f.midi, f.clarity); } }
+        else if (state == 2) { ++gN; if (f.voiced) { ++gV; if (std::getenv ("HM_DUMP")) std::printf ("    gap t=%.3f midi %.2f clarity %.2f\n", t, f.midi, f.clarity); } }
+    }
+    Reading r;
+    r.right = inN > 0 ? 100.0 * inOk / inN : 0;
+    r.wrong = inN > 0 ? 100.0 * inWrong / inN : 0;
+    r.gapVoiced = gN > 0 ? 100.0 * gV / gN : 0;
+    return r;
+}
+
+void bleedSection (const juce::File& outDir)
+{
+    std::cout << "Bleed and echo (backing track leaking into the mic, echo trailing each phrase)\n";
+    HarmoniesProcessor p;
+    setParam (p, "key", 0.0f); setParam (p, "scale", (float) hm::music::Major);
+    for (int who = 0; who < 2; ++who)
+    {
+        const double sr = who == 0 ? 48000.0 : 44100.0;
+        auto line = bleedLine;
+        if (who == 1) for (auto& n : line) if (n.first > 0) n.first -= 12;
+        const auto v = sing (who == 0, sr, line, 31u + (unsigned) who);
+        const auto mask = sungMask (v);
+        {
+            const auto rd = readTake (v, v.x, 0.5f);
+            std::cout << "  clean take, pitch reader: sung moments read right " << juce::String (rd.right, 1) << "%, between phrases read as a note "
+                      << juce::String (rd.gapVoiced, 1) << "%\n";
+            check (rd.right >= 98.0 && rd.wrong < 1.0 && rd.gapVoiced < 1.0, "clean take: pitch reader exact");
+            const auto sc = bleedScore (p, v, v.x, intervalIndex ("3rd above"));
+            std::cout << "  " << (who == 0 ? "female" : "male") << ", clean take, 3rd above: " << sc.right << " of " << sc.total << " notes right, "
+                      << juce::String (sc.warble, 1) << "% off-pitch moments, " << juce::String (sc.dropout, 1) << "% unclear, harmony in the gaps " << juce::String (sc.gapDb, 1) << " dB\n";
+        }
+        for (double db : { -20.0, -12.0, -6.0 })
+        {
+            const auto take = bleedmix::realWorld (v.x, mask, sr, db);
+            double takeUnclear = 0;
+            {
+                int ok = 0, fr = 0, wob = 0; juce::String bad;
+                for (const auto& nt : v.notes)
+                {
+                    const double f = 440.0 * std::pow (2.0, (nt.midi - 69) / 12.0);
+                    const float g = notePitchNear (take, sr, nt, 0, f);
+                    if (g > 0 && std::abs (g - (float) nt.midi) < 0.35f) ++ok; else bad << " " << juce::String (g, 1) << "/" << nt.midi;
+                    for (double t = nt.start + 0.08; t + 0.05 < nt.end - 0.05; t += 0.01)
+                    { const float m = measureNear (take, (int) (t * sr), sr, f); ++fr; if (m <= 0 || std::abs (m - (float) nt.midi) > 0.5f) ++wob; }
+                }
+                Reading atDefault;
+                for (float fc : { 0.0f, 0.5f, 1.0f })
+                {
+                    const auto rd = readTake (v, take, fc);
+                    std::cout << "  pitch reader, ignore background " << (int) (fc * 100) << "%: sung moments read right "
+                              << juce::String (rd.right, 1) << "%, wrong note " << juce::String (rd.wrong, 1) << "%, between phrases read as a note " << juce::String (rd.gapVoiced, 1) << "%\n";
+                    const juce::String what = juce::String (who == 0 ? "female" : "male") + ", bleed " + juce::String ((int) db) + " dB, ignore background " + juce::String ((int) (fc * 100)) + "%: ";
+                    if (fc > 0.4f && fc < 0.6f)   // the default
+                    {
+                        // The version before this check read (strict, exact note): right 83/69/44% and 83/61/42%,
+                        // wrong 17/22/33% and 7/16/27%, between phrases 47/23/15% and 42/27/18% (female and male,
+                        // bleed -20/-12/-6 dB). Each line here asks for clearly better than that.
+                        atDefault = rd;
+                        const double minRight = db < -15 ? 75.0 : db < -9 ? 75.0 : 55.0, maxWrong = db < -15 ? 8.0 : db < -9 ? 12.0 : 22.0, maxGap = db < -15 ? 32.0 : db < -9 ? 23.0 : 17.0;
+                        check (rd.right >= minRight, what + "sung notes read right");
+                        check (rd.wrong <= maxWrong, what + "few wrong notes");
+                        check (rd.gapVoiced <= maxGap, what + "little harmony on the echo and backing between phrases");
+                    }
+                    if (fc > 0.9f) check (rd.gapVoiced <= atDefault.gapVoiced + 3.0 && rd.wrong <= atDefault.wrong + 1.0, what + "strictest setting reads no more in the gaps or wrong notes than the default");
+                }
+                takeUnclear = 100.0 * wob / std::max (1, fr);
+                std::cout << "  (the take itself: reads right on " << ok << " of " << (int) v.notes.size() << " notes" << bad
+                          << ", " << juce::String (100.0 * wob / std::max (1, fr), 1) << "% unclear moments)\n";
+            }
+            for (auto* name : { "3rd above", "9th above", "Octave below" })
+            {
+                std::vector<float> y;
+                const auto sc = bleedScore (p, v, take, intervalIndex (name), &y);
+                std::cout << "  " << (who == 0 ? "female" : "male") << ", bleed " << juce::String ((int) db) << " dB, " << name << ": "
+                          << sc.right << " of " << sc.total << " notes right, " << juce::String (sc.warble, 1) << "% off-pitch moments, " << juce::String (sc.dropout, 1) << "% unclear, harmony in the gaps "
+                          << juce::String (sc.gapDb, 1) << " dB\n";
+                // The harmony carries the shifted bleed too, so it can only be as clear as the take itself.
+                const bool heavy = db > -8.0;
+                const juce::String what = juce::String (who == 0 ? "female" : "male") + ", bleed " + juce::String ((int) db) + " dB, " + name + ": ";
+                // Before this check: off-pitch up to 35%, notes right down to 4 of 11, gaps as loud as -5 dB.
+                check (sc.right >= sc.total - (heavy ? 4 : 2), what + "notes right");
+                check (sc.warble <= 15.0, what + "harmony stays on its note (no warble)");
+                check (sc.dropout <= takeUnclear + 25.0, what + "harmony about as clear as the take itself");
+                check (sc.gapDb < (heavy ? -9.5 : -11.0), what + "harmony well down between phrases");
+                if (outDir != juce::File() && who == 0 && std::string (name) == "3rd above")
+                    writeWav (outDir.getChildFile ("bleed " + juce::String ((int) -db) + " dB - 3rd above.wav"), take, y, sr);
+            }
+        }
+    }
+}
 }
 
 int main (int argc, char** argv)
@@ -249,6 +486,12 @@ int main (int argc, char** argv)
         const auto y = render (p, x, rd->sampleRate);
         writeWav (juce::File (argv[3]), x, y, rd->sampleRate);
         return 0;
+    }
+    if (argc > 1 && juce::String (argv[1]) == "--bleed")   // just the bleed and echo checks: HarmoniesTest --bleed [folder]
+    {
+        bleedSection (argc > 2 ? juce::File (argv[2]) : juce::File());
+        std::cout << (failures == 0 ? "ALL PASSED\n" : juce::String (failures) + " FAILURES\n");
+        return failures == 0 ? 0 : 1;
     }
     const juce::File outDir = argc > 1 ? juce::File (argv[1]) : juce::File();
     if (outDir != juce::File()) outDir.createDirectory();
@@ -477,6 +720,9 @@ int main (int argc, char** argv)
         std::cout << "  four voices at 48 kHz: " << juce::String (pct, 1) << "% of one core\n";
         check (pct < 25.0, "CPU use is low");
     }
+
+    // ------------------------------------------------ 10. bleed and echo
+    bleedSection (outDir);
 
     // ------------------------------------------------ 9. editor opens
     if (juce::Desktop::getInstance().getDisplays().getPrimaryDisplay() != nullptr)

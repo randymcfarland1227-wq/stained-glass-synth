@@ -205,6 +205,7 @@ VocalTuneEditor::VocalTuneEditor (VocalTuneProcessor& p)
     tuning.add (st, "humanize", "Humanize", "Lets long held notes relax and move naturally, while quick notes still get tuned. Higher = more human.");
     tuning.add (st, "flex", "Keep slides", "Leaves big slides, scoops and runs alone and only tunes notes you're close to. Higher = more of your expression kept.");
     tuning.add (st, "vibrato", "Vibrato", "How much of your own vibrato stays. Turn it down for the flat, robotic sound.");
+    tuning.add (st, "focus", "Ignore background", "For vocals with the track or an echo bleeding in behind them. Higher listens only to your clear singing and leaves the echo, the track and quiet tails untuned (no warble or rumble), so they pass through as recorded. Lower tunes soft and breathy singing more. 50% suits most takes.");
     character.add (st, "formant", "Character", "The size and tone of the voice without changing the notes. Left: deeper and bigger. Right: brighter and younger.");
     character.add (st, "shift", "Shift", "Moves every note up or down (in semitones), still landing in your key. Octave up or down for chops and layers.");
     character.add (st, "robot", "Robot", "Blends in a synth vocoder that plays your tuned notes with your words, like Daft Punk.");

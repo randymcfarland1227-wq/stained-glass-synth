@@ -12,6 +12,9 @@
 #include <iostream>
 #include <cmath>
 #include <numeric>
+#include <cstdlib>
+#include <cstdio>
+#include "BleedMix.h"
 
 namespace
 {
@@ -391,6 +394,69 @@ void writeWav (const juce::AudioBuffer<float>& b, const juce::File& f, double sr
 void setKeyC (VocalTuneProcessor& p) { setParam (p, "key", 0); setParam (p, "scale", (float) vt::Major); setParam (p, "voice", 1); }
 } // namespace
 
+
+// ---- bleed and echo: what the tuner does when the track and an echo leak into the vocal mic
+struct TuneReading { double right = 0, wrong = 0, gapCorrected = 0; };
+
+// Runs the tuner and reads, every control step, which note it is pulling to (or that it is leaving
+// the voice alone). lagSec lines the step up with the moment of singing it describes.
+TuneReading readTuner (VocalTuneProcessor& p, const juce::AudioBuffer<float>& in, const Vocal& v, double sr, double lagSec)
+{
+    std::vector<float> targets, ins;   // one per control step, 0 = leaving the voice alone
+    int lastW = 0;
+    auto collect = [&] { const int w = p.histWrite.load(); while (lastW != w) { targets.push_back (p.histTarget[(size_t) lastW].load()); ins.push_back (p.histIn[(size_t) lastW].load()); lastW = (lastW + 1) % VocalTuneProcessor::kHistory; } };
+    lastW = 0;
+    run (p, in, sr, 128, false, 2, [&] (int) { collect(); });
+    collect();
+    const double hopSec = std::max (16, (int) std::round (sr / 375.0)) / sr;
+    const int N = (int) v.target.size();
+    int inN = 0, ok = 0, bad = 0, gN = 0, gOn = 0;
+    for (size_t k = 0; k < targets.size(); ++k)
+    {
+        const double t = (double) (k + 1) * hopSec - lagSec;
+        const int i = (int) (t * sr);
+        if (i < 0 || i >= N) continue;
+        const int ni = v.noteIndex[(size_t) i];
+        if (ni >= 0)
+        {
+            const auto [a, e] = v.notes[(size_t) ni];
+            if (i < a + (int) (0.1 * sr) || i > e - (int) (0.06 * sr)) continue;
+            ++inN;
+            if (targets[k] > 0) { if (std::abs (targets[k] - v.target[(size_t) i]) < 0.5f) ++ok; else { ++bad; if (std::getenv ("VT_DUMP")) std::printf ("    wrong t=%.3f want %.0f target %.0f heard %.2f\n", t, v.target[(size_t) i], targets[k], ins[k]); } }
+        }
+        else
+        {
+            // between phrases: well clear of the notes on both sides
+            bool clear = true;
+            for (int d = -(int) (0.12 * sr); d <= (int) (0.05 * sr) && clear; d += (int) (0.01 * sr))
+            { const int j = i + d; if (j >= 0 && j < N && v.noteIndex[(size_t) j] >= 0) clear = false; }
+            if (! clear) continue;
+            ++gN; if (targets[k] > 0) ++gOn;
+        }
+    }
+    TuneReading r;
+    r.right = 100.0 * ok / std::max (1, inN); r.wrong = 100.0 * bad / std::max (1, inN); r.gapCorrected = 100.0 * gOn / std::max (1, gN);
+    return r;
+}
+
+// Share of moments inside the notes where what comes out sits within 35 cents of the intended note.
+double landedShare (const juce::AudioBuffer<float>& b, const Vocal& v, double sr, int latency)
+{
+    const int win = (int) (sr * 0.04);
+    int n = 0, good = 0;
+    for (auto [a, e] : v.notes)
+        for (int s = a + (int) (0.16 * sr); s + win < e - (int) (0.05 * sr); s += (int) (0.01 * sr))
+        {
+            const int o = s + latency;
+            if (o + win >= b.getNumSamples()) continue;
+            const double want = v.target[(size_t) (s + win / 2)];
+            const double hz = measurePitch (b.getReadPointer (0) + o, win, sr, 440.0 * std::pow (2.0, (want - 69) / 12.0));
+            ++n;
+            if (hz > 0 && std::abs (1200 * std::log2 (hz / 440.0) + 6900 - want * 100) < 35.0) ++good;
+        }
+    return 100.0 * good / std::max (1, n);
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
@@ -423,6 +489,63 @@ int main (int argc, char** argv)
     auto vocal = makeVocal (sr, 12.0);
     const auto in = stereo (vocal.audio);
     writeWav (in, outDir.getChildFile ("input.wav"), sr);
+
+    // ---- the track and an echo leaking into the vocal mic
+    std::cout << "Bleed and echo (Hard Tune, the track's chords, bass and drums leaking in, plus room and echo):\n";
+    {
+        std::vector<bool> sungMask (vocal.noteIndex.size());
+        for (size_t i = 0; i < sungMask.size(); ++i) sungMask[i] = vocal.noteIndex[i] >= 0;
+        const std::vector<float> clean (vocal.audio.getReadPointer (0), vocal.audio.getReadPointer (0) + vocal.audio.getNumSamples());
+        auto toBuffer = [] (const std::vector<float>& x) { juce::AudioBuffer<float> b (2, (int) x.size()); for (int c = 0; c < 2; ++c) b.copyFrom (c, 0, x.data(), (int) x.size()); return b; };
+        auto setup = [&] (VocalTuneProcessor& p, float focus) { p.setCurrentProgram (presetIndex ("Hard Tune")); setKeyC (p); if (focus >= 0 && p.state.getParameter ("focus") != nullptr) setParam (p, "focus", focus * 100.0f); };
+        // line the control steps up with the singing on the clean take
+        double lag = 0, bestRight = -1;
+        for (double l = 0.0; l <= 0.08; l += 0.005)
+        {
+            VocalTuneProcessor p; setup (p, -1);
+            const auto r = readTuner (p, toBuffer (clean), vocal, sr, l);
+            if (r.right > bestRight) { bestRight = r.right; lag = l; }
+        }
+        {
+            VocalTuneProcessor p; setup (p, -1);
+            const auto r = readTuner (p, toBuffer (clean), vocal, sr, lag);
+            std::cout << "  clean take: pulled to the right note " << juce::String (r.right, 1) << "%, wrong note " << juce::String (r.wrong, 1)
+                      << "%, tuning between phrases " << juce::String (r.gapCorrected, 1) << "%\n";
+            check (r.right > 97.0 && r.wrong < 1.0 && r.gapCorrected < 1.0, "clean take: tuner exact");
+        }
+        for (double db : { -20.0, -12.0, -6.0 })
+        {
+            const auto take = toBuffer (bleedmix::realWorld (clean, sungMask, sr, db));
+            if (db > -13 && db < -11) writeWav (take, outDir.getChildFile ("bleed-12dB-input.wav"), sr);
+            TuneReading atDefault;
+            for (float fc : { 0.0f, 0.5f, 1.0f })
+            {
+                VocalTuneProcessor p; setup (p, fc);
+                const auto r = readTuner (p, take, vocal, sr, lag);
+                VocalTuneProcessor q; setup (q, fc);
+                const auto out = run (q, take, sr, 512);
+                const double landed = landedShare (out, vocal, sr, q.getLatencySamples());
+                std::cout << "  bleed " << (int) db << " dB, ignore background " << (int) (fc * 100) << "%: right note " << juce::String (r.right, 1)
+                          << "%, wrong note " << juce::String (r.wrong, 1) << "%, tuning between phrases " << juce::String (r.gapCorrected, 1)
+                          << "%, output on the note " << juce::String (landed, 1) << "%\n";
+                if (fc > 0.4f && fc < 0.6f && db > -13 && db < -11) writeWav (out, outDir.getChildFile ("bleed-12dB-hard.wav"), sr);
+                const juce::String what = "bleed " + juce::String ((int) db) + " dB, ignore background " + juce::String ((int) (fc * 100)) + "%: ";
+                if (fc > 0.4f && fc < 0.6f)
+                {
+                    // The version before this check: right 98/97/73%, wrong 1.7/2.6/16%, tuning between phrases
+                    // 42/4/1% (the echo, warbled), output on the note 100/100/85% (bleed -20/-12/-6 dB).
+                    check (r.right >= (db < -9 ? 95.0 : 75.0), what + "pulls to the sung note");
+                    check (r.wrong <= (db < -9 ? 2.0 : 10.0), what + "few wrong notes");
+                    check (r.gapCorrected <= (db < -15 ? 10.0 : 4.0), what + "leaves the echo and backing alone between phrases");
+                    check (landed >= (db < -9 ? 98.0 : 88.0), what + "what comes out sits on the note");
+                    atDefault = r;
+                }
+                if (fc > 0.9f)
+                    check (r.wrong <= atDefault.wrong + 1.0 && r.gapCorrected <= atDefault.gapCorrected + 4.0, what + "strictest setting is no less careful than the default");
+            }
+        }
+    }
+    if (std::getenv ("VT_BLEED")) return failures == 0 ? 0 : 1;
 
     std::cout << "Pitch (cents from the intended note):\n";
     const auto dryStats = analyse (in, vocal, sr, 0);
