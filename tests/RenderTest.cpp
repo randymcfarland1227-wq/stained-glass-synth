@@ -29,9 +29,10 @@ void check (bool ok, const juce::String& what)
 }
 
 juce::AudioBuffer<float> render (juce::AudioProcessor& proc, std::vector<Event> events, double seconds,
-                                 double sr = 48000.0, int block = 512, double bpm = 140.0, bool randomBlocks = false)
+                                 double sr = 48000.0, int block = 512, double bpm = 140.0, bool randomBlocks = false,
+                                 bool hostPlaying = true)
 {
-    TestPlayHead ph; ph.bpm = bpm;
+    TestPlayHead ph; ph.bpm = bpm; ph.playing = hostPlaying;
     proc.setPlayHead (&ph);
     proc.setRateAndBufferSizeDetails (sr, block);
     proc.prepareToPlay (sr, block);
@@ -436,13 +437,19 @@ int main (int argc, char** argv)
         {
             drums.setCurrentProgram (k);
             drums.grooveRequested = true;
-            auto b = render (drums, {}, 4.2, 48000.0, 512);
+            auto b = render (drums, {}, 4.2, 48000.0, 512, 140.0, false, false);   // Ableton stopped: the groove plays
             drums.grooveRequested = false;
             auto s = stats (b);
             check (s.finite && s.peak < 1.3f && s.rms > 0.01f, drums.getProgramName (k) + " groove level");
             writeWav (b, outDir.getChildFile ("groove_" + juce::String (k).paddedLeft ('0', 2) + "_" + drums.getProgramName (k).replaceCharacters (" ", "_") + ".wav"));
         }
         std::cout << "== Kit grooves written\n";
+
+        // With Ableton playing, the preview groove must stop by itself instead of playing over the song.
+        drums.setCurrentProgram (0);
+        drums.grooveRequested = true;
+        auto quiet = render (drums, {}, 1.0, 48000.0, 512, 140.0, false, true);
+        check (stats (quiet).peak < 0.001f && ! drums.grooveRequested.load(), "groove stops while Ableton plays");
     }
 
     // ---------------- Demo loop: chords + bass + drums at 150 bpm

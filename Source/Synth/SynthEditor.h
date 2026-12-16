@@ -4,35 +4,33 @@
 
 namespace sg
 {
-// Sound browser that sits next to the keyboard: pick a type, click a sound, step with the arrows.
-class SoundBrowser : public juce::Component, private juce::ListBoxModel
+// Sound picker that sits in a strip above the keyboard: pick a type, choose a sound from the menu,
+// or step with the arrows. The keyboard below keeps the full width of the window.
+class SoundBrowser : public juce::Component
 {
 public:
     explicit SoundBrowser (StainedGlassProcessor&);
 
     void resized() override;
     void paint (juce::Graphics&) override;
-    void syncToProcessor();               // keep the list in step with the current sound
+    void syncToProcessor();               // keep the menu in step with the current sound
     void step (int delta);                // previous / next within the chosen type
 
-    std::function<void()> onSoundChosen;  // the editor plays a preview when this fires
+    std::function<void()> onSoundChosen;  // the editor may play a preview when this fires
+    std::function<void()> onHear;         // "Hear it": always plays the preview phrase
     juce::ToggleButton playOnSelect { "Play when chosen" };
 
 private:
-    int getNumRows() override { return (int) shown.size(); }
-    void paintListBoxItem (int row, juce::Graphics&, int w, int h, bool selected) override;
-    void listBoxItemClicked (int row, const juce::MouseEvent&) override;
-    void selectedRowsChanged (int) override {}
-
     void setCategory (const juce::String& cat);
     void choose (int programIndex);
+    void rebuildMenu();
 
     StainedGlassProcessor& proc;
     juce::OwnedArray<juce::TextButton> catButtons;
     juce::String category { "All" };
-    std::vector<int> shown;               // program indices in the list
-    juce::ListBox list { "Sounds", this };
-    juce::TextButton prev { "< Previous" }, next { "Next >" };
+    std::vector<int> shown;               // program indices in the menu
+    juce::ComboBox soundBox;
+    juce::TextButton prev { "<" }, next { ">" }, hear { "Hear it" };
 };
 
 class StainedGlassEditor : public juce::AudioProcessorEditor, private juce::Timer
@@ -49,6 +47,7 @@ private:
     void timerCallback() override;
     void showHelp (const juce::String& name, const juce::String& help);
     void preview();
+    void stopPreview();
 
     StainedGlassProcessor& proc;
     ui::GlassLookAndFeel lnf;
@@ -82,6 +81,7 @@ private:
     juce::MidiKeyboardComponent keyboard;
     int shownProgram = -1;
     struct PreviewNote { int note, onTick, offTick; bool on = false; };
+    int previewHostNotes = 0;
     std::vector<PreviewNote> previewNotes;   // a short phrase played when a sound is chosen
     int tick = 0;
 

@@ -93,6 +93,7 @@ public:
     void auditionFromUI (int drum) { pendingPads.fetch_or (1u << drum); }
     // The editor's "Play groove" button: loops a short beat that suits the kit, so kits can be compared.
     std::atomic<bool> grooveRequested { false };
+    std::atomic<bool> hostIsPlaying { false };
     // Bitmask of drums hit recently, for UI flashes.
     std::atomic<uint32_t> recentHits { 0 };
 

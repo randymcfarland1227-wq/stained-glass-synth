@@ -172,6 +172,77 @@ JoinStats joins (const juce::AudioBuffer<float>& b, const std::vector<Note>& not
 }
 } // namespace
 
+// Character fingerprint of a bass sound playing the test line, used to check that no two basses sound alike:
+// the shape of the spectrum (11 bands), how much each note "plucks" (first 40 ms against the rest of the note),
+// and how much the tone moves over time (wobble, filter sweeps, talking filters).
+std::vector<float> fingerprint (const juce::AudioBuffer<float>& b, const std::vector<Note>& notes, double bpm = 140.0, double sr = 48000.0)
+{
+    constexpr int order = 11, N = 1 << order;
+    juce::dsp::FFT fft (order);
+    const float edges[] { 30, 55, 90, 150, 250, 400, 650, 1000, 1600, 2600, 4200, 9000 };
+    std::vector<double> band (11, 0.0);
+    std::vector<float> cents;
+    std::vector<float> data (2 * N);
+    const float* L = b.getReadPointer (0);
+    const float* R = b.getReadPointer (1);
+    for (int off = 0; off + N <= b.getNumSamples(); off += N / 2)
+    {
+        for (int i = 0; i < N; ++i)
+        {
+            const float w = 0.5f - 0.5f * std::cos (sg::kTwoPi * (float) i / (float) N);
+            data[(size_t) i] = 0.5f * (L[off + i] + R[off + i]) * w;
+        }
+        std::fill (data.begin() + N, data.end(), 0.0f);
+        fft.performFrequencyOnlyForwardTransform (data.data());
+        double e = 0, c = 0;
+        for (int k = 1; k < N / 2; ++k)
+        {
+            const double f = k * sr / N, m2 = (double) data[(size_t) k] * data[(size_t) k];
+            for (int j = 0; j < 11; ++j) if (f >= edges[j] && f < edges[j + 1]) band[(size_t) j] += m2;
+            e += m2; c += m2 * f;
+        }
+        if (e > 1e-9) cents.push_back ((float) std::log2 (c / e));
+    }
+    double tot = 0; for (double x : band) tot += x;
+    std::vector<float> v;
+    for (double x : band) v.push_back (db (x / std::max (1e-12, tot)) / 6.0f);
+    // pluck: energy of the first 40 ms of each note against the next 160 ms
+    double pl = 0; int cnt = 0;
+    const double spb = sr * 60.0 / bpm;
+    for (auto& n : notes)
+    {
+        const int s0 = (int) (n.beat * spb), a = (int) (0.04 * sr), d = (int) (0.16 * sr);
+        if (s0 + a + d >= b.getNumSamples()) continue;
+        double e1 = 0, e2 = 0;
+        for (int i = 0; i < a; ++i) e1 += L[s0 + i] * L[s0 + i];
+        for (int i = a; i < a + d; ++i) e2 += L[s0 + i] * L[s0 + i];
+        pl += db ((e1 / a) / std::max (1e-12, e2 / d)); ++cnt;
+    }
+    v.push_back ((float) (cnt ? pl / cnt : 0) / 3.0f);
+    // movement: spread of the spectral centre over time, in octaves
+    float mean = 0; for (float c : cents) mean += c; mean /= std::max<size_t> (1, cents.size());
+    float var = 0; for (float c : cents) var += (c - mean) * (c - mean); var /= std::max<size_t> (1, cents.size());
+    v.push_back (std::sqrt (var) * 4.0f);
+    // flutter: fast changes in the mids (wobbles, chops, growls), from 5 ms level steps of a 200 Hz to 2 kHz band
+    {
+        juce::IIRFilter hp, lp;
+        hp.setCoefficients (juce::IIRCoefficients::makeHighPass (sr, 200.0));
+        lp.setCoefficients (juce::IIRCoefficients::makeLowPass (sr, 2000.0));
+        const int hop = (int) (0.005 * sr);
+        float prev = 0, acc = 0; int nn = 0;
+        for (int off = 0; off + hop <= b.getNumSamples(); off += hop)
+        {
+            double e = 0;
+            for (int i = 0; i < hop; ++i) { const float x = lp.processSingleSampleRaw (hp.processSingleSampleRaw (L[off + i])); e += x * x; }
+            const float d = db (e / hop + 1e-9);
+            if (off > 0 && d > -70.0f) { acc += std::abs (d - prev); ++nn; }
+            prev = d;
+        }
+        v.push_back ((nn ? acc / (float) nn : 0.0f) / 1.5f);
+    }
+    return v;
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
@@ -180,6 +251,7 @@ int main (int argc, char** argv)
     sg::StainedGlassProcessor synth;
     const auto& info = sg::StainedGlassProcessor::presetInfo();
     std::map<juce::String, std::vector<Profile>> byCat;
+    std::vector<std::pair<juce::String, std::vector<float>>> bassPrints;
     if (csv) std::cout << "name,category,loud_db,low_share,centroid_hz,side_low,worst_dip_db,mean_dip_db,note_spread_db\n";
     for (int p = 0; p < synth.getNumPrograms(); ++p)
     {
@@ -211,6 +283,7 @@ int main (int argc, char** argv)
         const auto pr = profile (buf, 4800, (int) (48000 * 3.6));
         byCat[bassRole ? juce::String ("Bass*") : cat].push_back (pr);
         JoinStats js;
+        if (bassRole && cat == "Bass") bassPrints.push_back ({ pi.name, fingerprint (buf, notes) });
         if (bassRole)
         {
             js = joins (buf, notes);
@@ -244,6 +317,24 @@ int main (int argc, char** argv)
             const float n = (float) v.size();
             std::cout << "  " << c.paddedRight (' ', 14) << " loud " << juce::String (a.loud / n, 1) << "  low "
                       << juce::String (a.lowShare / n * 100.0f, 0) << "%  bright " << juce::String (a.centroid / n, 0) << " Hz\n";
+        }
+        // How different each bass is from its closest neighbour. Below 1.0 two basses would be hard to tell apart.
+        std::cout << "== Bass character: closest other bass (distance; under 1.0 = too similar)\n";
+        for (size_t a = 0; a < bassPrints.size(); ++a)
+        {
+            float best = 1e9f; size_t bi = a;
+            for (size_t c = 0; c < bassPrints.size(); ++c)
+            {
+                if (c == a) continue;
+                float d = 0;
+                for (size_t k = 0; k < bassPrints[a].second.size(); ++k)
+                    d += (bassPrints[a].second[k] - bassPrints[c].second[k]) * (bassPrints[a].second[k] - bassPrints[c].second[k]);
+                d = std::sqrt (d);
+                if (d < best) { best = d; bi = c; }
+            }
+            std::cout << "  " << bassPrints[a].first.paddedRight (' ', 26) << " nearest " << bassPrints[bi].first.paddedRight (' ', 26)
+                      << juce::String (best, 2) << (best < 1.0f ? "  TOO SIMILAR" : "") << "\n";
+            if (best < 1.0f) ++fails;
         }
         std::cout << (fails == 0 ? "SOUND CHECK PASSED\n" : "SOUND CHECK FAILED: " + std::to_string (fails) + "\n");
     }

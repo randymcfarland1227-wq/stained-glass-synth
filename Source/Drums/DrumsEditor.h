@@ -44,7 +44,7 @@ private:
     juce::Label kitInfo;
     std::vector<std::unique_ptr<DrumPad>> pads;
     std::vector<int> padOrder; // pads sorted by note, for layout
-    ui::Section master { "Kit Master", ui::colours::violet, 2 };
+    ui::Section master { "Kit Master", ui::colours::violet, 3 };
     int shownProgram = -1;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MarbleDrumsEditor)

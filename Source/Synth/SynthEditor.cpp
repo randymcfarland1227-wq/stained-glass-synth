@@ -36,20 +36,24 @@ SoundBrowser::SoundBrowser (StainedGlassProcessor& p) : proc (p)
         addAndMakeVisible (b);
     }
 
-    list.setRowHeight (24);
-    list.setColour (juce::ListBox::backgroundColourId, juce::Colour (0x40000000));
-    list.setColour (juce::ListBox::outlineColourId, juce::Colour (0x30ffffff));
-    list.setOutlineThickness (1);
-    addAndMakeVisible (list);
+    soundBox.setTextWhenNothingSelected ("Choose a sound");
+    soundBox.onChange = [this]
+    {
+        const int idx = soundBox.getSelectedId() - 1;
+        if (idx >= 0 && idx != proc.getCurrentProgram()) choose (idx);
+    };
+    addAndMakeVisible (soundBox);
 
     prev.onClick = [this] { step (-1); };
     next.onClick = [this] { step (+1); };
+    hear.onClick = [this] { if (onHear) onHear(); };
     prev.setTooltip ("Previous sound in this type");
     next.setTooltip ("Next sound in this type");
+    hear.setTooltip ("Plays a short phrase with the current sound.");
     playOnSelect.setToggleState (true, juce::dontSendNotification);
-    playOnSelect.setTooltip ("Plays a short phrase each time you pick a sound, so you can hear it without touching the keys.");
-    addAndMakeVisible (prev);
-    addAndMakeVisible (next);
+    playOnSelect.setTooltip ("Plays a short phrase each time you pick a sound. It stays quiet while Ableton is playing, "
+                             "so you hear the new sound on your own track instead.");
+    for (auto* b : { &prev, &next, &hear }) addAndMakeVisible (b);
     addAndMakeVisible (playOnSelect);
 
     setCategory ("All");
@@ -65,23 +69,30 @@ void SoundBrowser::setCategory (const juce::String& cat)
     for (int i = 0; i < (int) info.size(); ++i)
         if (cat == "All" || info[(size_t) i].category == cat)
             shown.push_back (i);
-    list.updateContent();
-    list.repaint();
+    rebuildMenu();
     syncToProcessor();
+}
+
+void SoundBrowser::rebuildMenu()
+{
+    soundBox.clear (juce::dontSendNotification);
+    const auto& info = StainedGlassProcessor::presetInfo();
+    juce::String lastCat;
+    for (int i : shown)
+    {
+        const auto& pi = info[(size_t) i];
+        if (category == "All" && pi.category != lastCat) { soundBox.addSectionHeading (pi.category); lastCat = pi.category; }
+        soundBox.addItem (pi.name, i + 1);
+    }
 }
 
 void SoundBrowser::syncToProcessor()
 {
     const int cur = proc.getCurrentProgram();
-    const auto it = std::find (shown.begin(), shown.end(), cur);
-    if (it != shown.end())
-    {
-        const int row = (int) (it - shown.begin());
-        list.selectRow (row, false, true);
-        list.scrollToEnsureRowIsOnscreen (row);
-    }
+    if (std::find (shown.begin(), shown.end(), cur) != shown.end())
+        soundBox.setSelectedId (cur + 1, juce::dontSendNotification);
     else
-        list.deselectAllRows();
+        soundBox.setSelectedId (0, juce::dontSendNotification);
 }
 
 void SoundBrowser::choose (int programIndex)
@@ -101,32 +112,6 @@ void SoundBrowser::step (int delta)
     choose (shown[(size_t) row]);
 }
 
-void SoundBrowser::paintListBoxItem (int row, juce::Graphics& g, int w, int h, bool selected)
-{
-    if (! juce::isPositiveAndBelow (row, (int) shown.size())) return;
-    const auto& info = StainedGlassProcessor::presetInfo()[(size_t) shown[(size_t) row]];
-    const auto accent = categoryColour (info.category);
-    if (selected)
-    {
-        g.setColour (accent.withAlpha (0.35f));
-        g.fillRoundedRectangle (2.0f, 1.0f, (float) w - 4.0f, (float) h - 2.0f, 5.0f);
-    }
-    g.setColour (accent);
-    g.fillEllipse (10.0f, (float) h * 0.5f - 4.0f, 8.0f, 8.0f);
-    g.setColour (ui::colours::text);
-    g.setFont (juce::Font (juce::FontOptions (14.0f, selected ? juce::Font::bold : juce::Font::plain)));
-    g.drawText (info.name, 26, 0, w - 120, h, juce::Justification::centredLeft);
-    g.setColour (ui::colours::dim);
-    g.setFont (juce::Font (juce::FontOptions (12.0f)));
-    g.drawText (info.category, w - 100, 0, 92, h, juce::Justification::centredRight);
-}
-
-void SoundBrowser::listBoxItemClicked (int row, const juce::MouseEvent&)
-{
-    if (juce::isPositiveAndBelow (row, (int) shown.size()))
-        choose (shown[(size_t) row]);
-}
-
 void SoundBrowser::paint (juce::Graphics& g)
 {
     auto b = getLocalBounds().toFloat().reduced (1.0f);
@@ -136,32 +121,24 @@ void SoundBrowser::paint (juce::Graphics& g)
     g.drawRoundedRectangle (b, 10.0f, 1.2f);
     g.setColour (ui::colours::text);
     g.setFont (juce::Font (juce::FontOptions (14.0f, juce::Font::bold)));
-    g.drawText ("Sounds", 14, 6, 200, 20, juce::Justification::centredLeft);
+    g.drawText ("Sounds", 12, 0, 70, 36, juce::Justification::centredLeft);
 }
 
 void SoundBrowser::resized()
 {
-    auto area = getLocalBounds().reduced (10, 8);
-    area.removeFromTop (22);
-    const int perRow = 5;
-    const int bw = area.getWidth() / perRow;
-    for (int row = 0; row < 2; ++row)
-    {
-        auto r = area.removeFromTop (26);
-        for (int c = 0; c < perRow; ++c)
-        {
-            const int i = row * perRow + c;
-            if (i < catButtons.size())
-                catButtons[i]->setBounds (r.removeFromLeft (bw).reduced (2, 1));
-        }
-    }
-    area.removeFromTop (6);
-    auto bottom = area.removeFromBottom (30);
-    prev.setBounds (bottom.removeFromLeft (110).reduced (2));
-    next.setBounds (bottom.removeFromLeft (110).reduced (2));
-    playOnSelect.setBounds (bottom.reduced (8, 2));
-    area.removeFromBottom (6);
-    list.setBounds (area);
+    // Row 1: the sound menu with arrows. Row 2: the types.
+    auto area = getLocalBounds().reduced (8, 5);
+    auto top = area.removeFromTop (30);
+    top.removeFromLeft (72);
+    playOnSelect.setBounds (top.removeFromRight (160).reduced (6, 2));
+    hear.setBounds (top.removeFromRight (90).reduced (2));
+    prev.setBounds (top.removeFromLeft (40).reduced (2));
+    next.setBounds (top.removeFromRight (40).reduced (2));
+    soundBox.setBounds (top.reduced (2));
+    area.removeFromTop (4);
+    const int nb = catButtons.size();
+    const int bw = area.getWidth() / juce::jmax (1, nb);
+    for (auto* b : catButtons) b->setBounds (area.removeFromLeft (bw).reduced (2, 1));
 }
 
 //==============================================================================
@@ -235,11 +212,12 @@ StainedGlassEditor::StainedGlassEditor (StainedGlassProcessor& p)
     body.add (s, "mono", "One Note", "Plays one note at a time, like a real bass or lead. Turn off to play chords.");
     body.add (s, "vel_sens", "Touch", "How much harder key presses get louder.");
 
-    filter.add (s, "flt_type", "Type", "Low pass keeps the lows (normal). High pass keeps the highs. Talking makes it sound like a voice saying oo-ah-ee.");
+    filter.add (s, "flt_type", "Type", "Low pass keeps the lows (normal). High pass keeps the highs. Talking makes it sound like a voice saying oo-ah-ee. Low pass 24 (acid) is a steeper, squelchier low pass for acid and analog basses.");
     filter.add (s, "flt_cutoff", "Brightness", "Where the filter sits. Lower is darker and muffled, higher is brighter.");
     filter.add (s, "flt_reso", "Bite", "Adds a whistling peak at the brightness point. Higher is squelchier.");
     filter.add (s, "flt_env", "Envelope", "How much the filter envelope opens the brightness on each note. Negative closes it instead.");
     filter.add (s, "flt_key", "Key Follow", "Higher notes get brighter when this is up, like a real instrument.");
+    filter.add (s, "accent", "Accent", "Harder-played notes open the filter more and squelch more, like an acid bass. Play some notes louder to hear it.");
 
     for (auto* sec : { &fenv, &ampEnv })
     {
@@ -304,7 +282,14 @@ StainedGlassEditor::StainedGlassEditor (StainedGlassProcessor& p)
     addAndMakeVisible (helpName);
     addAndMakeVisible (helpText);
 
-    browser.onSoundChosen = [this] { if (browser.playOnSelect.getToggleState()) preview(); repaint(); };
+    browser.onSoundChosen = [this]
+    {
+        // While Ableton plays, switch silently so the new sound is heard on the track, not over it.
+        if (browser.playOnSelect.getToggleState() && ! proc.hostIsPlaying.load()) preview();
+        else stopPreview();
+        repaint();
+    };
+    browser.onHear = [this] { preview(); };
     addAndMakeVisible (browser);
 
     keyboard.setAvailableRange (24, 96);
@@ -346,12 +331,18 @@ void StainedGlassEditor::showHelp (const juce::String& name, const juce::String&
     helpText.setText (help, juce::dontSendNotification);
 }
 
-void StainedGlassEditor::preview()
+void StainedGlassEditor::stopPreview()
 {
     for (auto& n : previewNotes)
         if (n.on) proc.keyboardState.noteOff (1, n.note, 0.0f);
     previewNotes.clear();
+}
+
+void StainedGlassEditor::preview()
+{
+    stopPreview();
     tick = 0;
+    previewHostNotes = proc.hostNoteCount.load();
 
     const auto& info = StainedGlassProcessor::presetInfo()[(size_t) proc.getCurrentProgram()];
     const auto& c = info.category;
@@ -393,6 +384,10 @@ void StainedGlassEditor::preview()
 
 void StainedGlassEditor::timerCallback()
 {
+    // Ableton started playing, or notes arrived from the track: the preview gets out of the way.
+    if (! previewNotes.empty() && (proc.hostIsPlaying.load() || proc.hostNoteCount.load() != previewHostNotes))
+        stopPreview();
+
     if (! previewNotes.empty())
     {
         bool anyLeft = false;
@@ -450,13 +445,13 @@ void StainedGlassEditor::resized()
     auto area = getLocalBounds().reduced (12);
     area.removeFromTop (54);
 
-    // bottom: browser beside the keyboard, so choosing and playing are a short move apart
+    // bottom: the sound picker in a strip, then the keyboard at full width
     auto bottom = area.removeFromBottom (258);
-    browser.setBounds (bottom.removeFromLeft (440));
-    bottom.removeFromLeft (10);
+    browser.setBounds (bottom.removeFromTop (70));
+    bottom.removeFromTop (8);
     keyboard.setBounds (bottom);
-    keyboard.setKeyWidth ((float) bottom.getWidth() / 29.0f);   // C1 to C5 visible
-    keyboard.setLowestVisibleKey (36);
+    keyboard.setKeyWidth ((float) bottom.getWidth() / 43.0f);   // C0 to C6 visible
+    keyboard.setLowestVisibleKey (24);
     area.removeFromBottom (8);
 
     auto help = area.removeFromBottom (30).reduced (6, 2);

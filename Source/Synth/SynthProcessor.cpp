@@ -6,7 +6,7 @@ namespace sg
 namespace
 {
 const juce::StringArray kWaves     { "Saw", "Square", "Triangle", "Sine", "Thin pulse", "Organ" };
-const juce::StringArray kFilters   { "Low pass", "Band pass", "High pass", "Notch", "Talking (vowel)" };
+const juce::StringArray kFilters   { "Low pass", "Band pass", "High pass", "Notch", "Talking (vowel)", "Low pass 24 (acid)" };
 const juce::StringArray kLfoRates  { "2 bars", "1 bar", "1/2", "1/4", "1/8", "1/16", "1/4 triplet", "1/8 triplet", "1/16 triplet", "1/8 dotted" };
 const double            kLfoBeats[] { 8.0, 4.0, 2.0, 1.0, 0.5, 0.25, 2.0 / 3.0, 1.0 / 3.0, 1.0 / 6.0, 0.75 };
 const juce::StringArray kLfoShapes { "Smooth (sine)", "Triangle", "Ramp down", "Square", "Ramp up", "Random steps" };
@@ -293,6 +293,7 @@ const std::vector<Preset>& presets()
 
 #include "PresetsV4.inc"
 #include "PresetsV5.inc"
+#include "PresetsV6.inc"
         { "Init (blank)", "Blank", "A plain saw to build your own sound from scratch.", {} },
     };
     // Keep sounds of the same type together (in the order of presetCategories); Blank stays last.
@@ -490,7 +491,11 @@ void SynthVoice::render (float* L, float* R, int numSamples, const SynthParams& 
     const float strGain = p.stringLevel * 1.8f;
     const float strBright = clampf (p.stringBright * (0.75f + 0.25f * velocity), 0.0f, 1.0f);
     // The sub stays clean and solid under talking, band and high pass filters instead of being filtered away.
-    const bool subAround = p.filterMode != 0;
+    const bool ladder = p.filterMode == 5;
+    const bool subAround = p.filterMode != 0 && ! ladder;
+    // Accent: harder notes open the filter further and make the filter envelope bigger, like a 303.
+    const float accentOct = p.accent * (velocity - 0.6f) * 2.5f;
+    const float envScale = 1.0f + p.accent * (velocity - 0.5f) * 1.6f;
     const int articDown = (int) (0.006f * sr), articLen = (int) (0.045f * sr);
 
     while (i < numSamples)
@@ -514,11 +519,17 @@ void SynthVoice::render (float* L, float* R, int numSamples, const SynthParams& 
         const float fmIdx = 1.5f * clampf (p.fmAmount + p.lfoToFm * (l0 + 1.0f) * 0.5f, 0.0f, 1.0f);
         const float invB = 1.0f / (float) nB;
 
-        const float oct = logCut + p.envAmt * fenv.level * 6.0f + p.keyTrack * (currentNote - 60.0f) / 12.0f
+        const float oct = logCut + accentOct + p.envAmt * envScale * fenv.level * 6.0f + p.keyTrack * (currentNote - 60.0f) / 12.0f
                         + l0 * p.lfoToCutoff * 3.0f + modWheel * 3.0f;
         const float fc = std::exp2 (clampf (oct, 4.0f, 14.6f));
         if (vowel)
             setVowel (fc, p.reso, sr);
+        else if (ladder)
+        {
+            // two stages: the first carries the resonance, the second rounds it into a 24 dB slope
+            filterL.set (fc, p.reso * 0.97f, sr); filterR.set (fc, p.reso * 0.97f, sr);
+            formL.set (fc * 1.15f, 0.0f, sr);     formR.set (fc * 1.15f, 0.0f, sr);
+        }
         else
         {
             filterL.set (fc, p.reso, sr);
@@ -551,6 +562,11 @@ void SynthVoice::render (float* L, float* R, int numSamples, const SynthParams& 
             {
                 l = 1.6f * (filterL.process (l, 1) + 0.8f * formL.process (l, 1));
                 r = 1.6f * (filterR.process (r, 1) + 0.8f * formR.process (r, 1));
+            }
+            else if (ladder)
+            {
+                l = formL.process (std::tanh (filterL.process (std::tanh (l * 0.9f), 0) * 1.1f), 0);
+                r = formR.process (std::tanh (filterR.process (std::tanh (r * 0.9f), 0) * 1.1f), 0);
             }
             else
             {
@@ -666,6 +682,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout StainedGlassProcessor::creat
     l.add (floatParam ("low_cut", "Low Cut", 20, 600, 20, 150, "Hz", 0));
     l.add (floatParam ("low_mono", "Mono Lows", 0, 300, 0, -1, "Hz", 0));
     l.add (floatParam ("fx_glue", "Glue", 0, 1, 0, -1, "%", 0));
+    // Added in version 6
+    l.add (floatParam ("accent", "Accent", 0, 1, 0, -1, "%", 0));
     return l;
 }
 
@@ -814,6 +832,7 @@ void StainedGlassProcessor::readParams()
     arpGate = v ("arp_gate");
     shimmer = v ("fx_shimmer");
     connectSec = v ("connect");
+    p.accent = v ("accent");
     lowCut = v ("low_cut"); lowMono = v ("low_mono"); glueAmt = v ("fx_glue");
     lfoBeats = kLfoBeats[juce::jlimit (0, 9, (int) v ("lfo_rate"))];
     lfoShape = (int) v ("lfo_shape");
@@ -1133,9 +1152,15 @@ void StainedGlassProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
 
     if ((int) lfoBuf.size() < n) { lfoBuf.resize ((size_t) n); pumpBuf.resize ((size_t) n, 1.0f); }
 
+    {
+        int hostNotes = 0;
+        for (const auto m : midi) if (m.getMessage().isNoteOn()) ++hostNotes;
+        if (hostNotes > 0) hostNoteCount.fetch_add (hostNotes);
+    }
     keyboardState.processNextMidiBuffer (midi, 0, n, true);
     readParams();
     updateClock (n);
+    hostIsPlaying.store (clock.hostPlaying);
     fillLfo (n);
 
     // Tape wobble: two slow, unrelated sines bend the pitch like a worn cassette.

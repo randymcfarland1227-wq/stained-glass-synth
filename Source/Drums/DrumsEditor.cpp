@@ -57,6 +57,7 @@ MarbleDrumsEditor::MarbleDrumsEditor (MarbleDrumsProcessor& p) : AudioProcessorE
     master.add (proc.apvts, "room", "Room", "How much of the kit goes into the reverb room.");
     master.add (proc.apvts, "room_size", "Room Size", "Small studio to big hall.");
     master.add (proc.apvts, "glue", "Glue", "Gentle saturation that pulls the kit together.");
+    master.add (proc.apvts, "crunch", "Crunch", "Hard-clips the whole kit for that dense, in-your-face sound of UK garage, jungle and electroclash drums.");
     master.add (proc.apvts, "master_vol", "Volume", "Overall kit volume.");
     addAndMakeVisible (master);
 
@@ -84,7 +85,8 @@ MarbleDrumsEditor::MarbleDrumsEditor (MarbleDrumsProcessor& p) : AudioProcessorE
     addAndMakeVisible (nextKit);
 
     groove.setClickingTogglesState (true);
-    groove.setTooltip ("Loops a short beat in this kit's style so you can hear it. Keep it on while you switch kits.");
+    groove.setTooltip ("Loops a short beat in this kit's style so you can hear it. Keep it on while you switch kits. "
+                       "It stops by itself when Ableton starts playing, so it never plays over your song.");
     groove.setToggleState (proc.grooveRequested.load(), juce::dontSendNotification);
     groove.setColour (juce::TextButton::buttonOnColourId, ui::colours::magenta.withAlpha (0.6f));
     groove.onClick = [this]
@@ -136,11 +138,16 @@ void MarbleDrumsEditor::timerCallback()
     }
     if (proc.getCurrentProgram() != shownProgram)
         showKit (proc.getCurrentProgram());
+    if (groove.getToggleState() != proc.grooveRequested.load())   // the groove stopped because Ableton started
+    {
+        groove.setToggleState (proc.grooveRequested.load(), juce::dontSendNotification);
+        groove.setButtonText (groove.getToggleState() ? "Stop groove" : "Play groove");
+    }
 }
 
 void MarbleDrumsEditor::paint (juce::Graphics& g)
 {
-    ui::paintBackground (g, getLocalBounds(), "DRUMS", "14 kits: future bass, UK house, EDM and more");
+    ui::paintBackground (g, getLocalBounds(), "DRUMS", juce::String (proc.getNumPrograms()) + " kits: pop, garage, disco, electroclash and more");
     g.setColour (ui::colours::dim);
     g.setFont (juce::Font (juce::FontOptions (12.0f)));
     g.drawText ("Kit", getWidth() - 640, 14, 40, 26, juce::Justification::centredRight);

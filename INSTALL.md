@@ -1,4 +1,4 @@
-# Installing Synths and Drums on your Mac (version 5)
+# Installing Synths and Drums on your Mac (version 6)
 
 Inside this folder:
 
@@ -7,7 +7,13 @@ Inside this folder:
 
 These plugins are built just for you and aren't notarized by Apple, so macOS asks you to confirm once.
 
-**What's new in version 5:** basses glide smoothly from note to note instead of dipping between them, every bass keeps a clean, centered low end, the synths (leads, plucks, pads, chords, keys, arps, FX) now leave the low end to the bass so the two don't blur together, and all sounds come in at about the same loudness. There are 3 new basses and a new **Fit in the mix** row (see below).
+**What's new in version 6:**
+
+- **Full keyboard is back.** The sound picker now sits in a strip above the keyboard, with **<** and **>** arrows, the sound menu and the type buttons.
+- **Picking sounds while Ableton plays:** the demo phrase stays quiet and the sound just switches, so you hear it with your own MIDI straight away. Press **Hear it** when you do want the demo. In Drums, **Play groove** stops by itself as soon as Ableton starts playing.
+- **14 new basses**, each with its own job (silky glide, knocking 808, acid squelch, disco octave, garage organ, jungle sub, Flume warble and more), checked so no two sound alike.
+- **19 new synth sounds** and **6 new drum kits** built after Ariana Grande, Daft Punk, Odesza, Flume, PinkPantheress and The Dare.
+- New in Synths: an **Accent** knob (harder notes open the filter more) and a **Low pass 24 (acid)** filter. New in Drums: a **Crunch** knob that hard-clips the loudest hits, the way garage, jungle and electroclash drums are made.
 
 **Updating from an earlier version:** quit Ableton, run the new installer, open Ableton and press **Rescan**. The new version replaces the old one, and projects you saved before still open with the same sounds. In Ableton the plugins now show as **Synths** and **Drums** (the files on disk keep their old names, Stained Glass and Marble Drums, so the update lands on top of the old ones).
 
@@ -36,7 +42,8 @@ sudo xattr -dr com.apple.quarantine /Library/Audio/Plug-Ins/VST3/"Stained Glass.
 
 ## Quick guide: Synths
 
-- **Picking sounds:** the **Sounds** box sits right next to the keyboard. Click a type (Bass, Lead, Pluck, Guitar, Pad, Chords, Keys, Arp, Shimmer & FX), then click a sound or use **Previous / Next**. With **Play when chosen** on, each sound plays a short phrase as soon as you pick it.
+- **Picking sounds:** the **Sounds** strip sits just above the keyboard. Click a type (Bass, Lead, Pluck, Guitar, Pad, Chords, Keys, Arp, Shimmer & FX), then pick from the menu or step with **<** and **>**. With **Play when chosen** on, a sound plays a short phrase when you pick it, but only while Ableton is stopped. **Hear it** plays the phrase any time, and the phrase stops as soon as your own notes come in.
+- **Accent** (All controls, filter row): notes you play harder open the filter further, like the accent on a 303. Pair it with the **Low pass 24 (acid)** filter for squelch.
 - **Simple** shows the 16 controls that change the most. **All controls** shows everything, grouped by what it changes. **Strings & arp** holds the new guitar, strum, arpeggiator and shimmer controls.
 - Point at any control and the line above the keyboard tells you what it does. Double-click a knob to reset it.
 - Wobble, Echo, Pump and the arpeggiator lock to your Ableton tempo.
@@ -51,19 +58,19 @@ sudo xattr -dr com.apple.quarantine /Library/Audio/Plug-Ins/VST3/"Stained Glass.
 - **Arpeggiator:** hold a chord and it plays the notes in turn. Pick a **Pattern** (Up, Down, Up and down, Random, As played), a **Rate** (1/4 to 1/32, with triplets), how many **Octaves** it climbs and **Note length**. Set Pattern to Off to play normally.
 - **Shimmer:** an octave-up reverb that builds a glittering halo above what you play.
 
-Sounds by type (new in version 5 are marked *):
+Sounds by type (new in version 6 are marked *):
 
 | Type | Sounds |
 |---|---|
-| Bass | Velvet Sub Bass, Titan Growl, Riddim Wobble, Hold On Reese, Sojourn Buzz Bass, Marble Growl Bass, Festival Reese, Future Saw Bass, Big Room Donk, Electro Fuzz Bass, 808 Glide, Yoi Talk Bass, Smooth Analog Bass*, Soft Round Bass*, Punchy Pluck Bass* |
-| Lead | Sojourn Lead, Flume Vox Lead, Nocturne Lead, Glide Saw Lead, Euphoric Trance Lead, Anthem Supersaw Lead, Kawaii Chip Lead, Whistle Lead, Hyperpop Lead, Shimmer Vox Lead |
-| Pluck | Icy Pluck, Flume Pitch Pluck, Kawaii Pluck, Glass Harp Pluck, Koto Pluck, Soft Mallet, Trance Pluck, Saw Stab Pluck, Music Box, Bubble Pluck |
+| Bass | Velvet Sub Bass, Titan Growl, Riddim Wobble, Hold On Reese, Sojourn Buzz Bass, Marble Growl Bass, Festival Reese, Future Saw Bass, Big Room Donk, Electro Fuzz Bass, 808 Glide, Yoi Talk Bass, Smooth Analog Bass, Soft Round Bass, Punchy Pluck Bass, Silk Glide Bass*, Knock 808*, Bubble R&B Bass*, Disco Octave Bass*, Filter House Bass*, Robot Talk Bass*, Acid Squelch Bass*, Electroclash Roar*, Indie Sleaze Pulse*, 2-Step Organ Bass*, Jungle Sub*, Muffled Saw Bass*, Bounce Saw Bass*, Flume Warble Bass* |
+| Lead | Sojourn Lead, Flume Vox Lead, Nocturne Lead, Glide Saw Lead, Euphoric Trance Lead, Anthem Supersaw Lead, Kawaii Chip Lead, Whistle Lead, Hyperpop Lead, Shimmer Vox Lead, Robot Vocoder Lead*, Funk Talkbox Lead*, Acid Squelch Lead*, Ringtone Lead*, Baroque Sparkle* |
+| Pluck | Icy Pluck, Flume Pitch Pluck, Kawaii Pluck, Glass Harp Pluck, Koto Pluck, Soft Mallet, Trance Pluck, Saw Stab Pluck, Music Box, Bubble Pluck, Vocal Chop Pluck*, Glass Marimba* |
 | Guitar | Clean Electric, Crunch Rhythm, Power Chord Distortion, Screaming Lead Guitar, Nylon Acoustic, Steel Acoustic Strum, Ambient Shimmer Guitar, Finger Bass Guitar |
-| Pad | Angel Pad, Flume Shimmer Pad, Tape Haze Pad, Euphoria Pad, Glitter Pad, Heaven Shimmer Pad, Warm Analog Pad, Choir Vowel Pad |
-| Chords | Stained Glass Chords, Wobble Chords, Wonky Chords, Chrome Supersaw, Euphoric Supersaw Chords, Festival Stab Chords, Scoop Chords, House Organ Stab, Garage Chord Stab, Sparkle Chords |
-| Keys | Dusty Keys, Tape Keys, Glass Bell, Rhodes Keys, House Piano, Felt Piano, Glass Celeste |
+| Pad | Angel Pad, Flume Shimmer Pad, Tape Haze Pad, Euphoria Pad, Glitter Pad, Heaven Shimmer Pad, Warm Analog Pad, Choir Vowel Pad, R&B Silk Pad*, Disco Strings*, Cinematic Glow Pad*, Dreamy Garage Pad* |
+| Chords | Stained Glass Chords, Wobble Chords, Wonky Chords, Chrome Supersaw, Euphoric Supersaw Chords, Festival Stab Chords, Scoop Chords, House Organ Stab, Garage Chord Stab, Sparkle Chords, Pop Synth Brass*, French Filter Chords*, Odesza Bounce Chords*, Y2K Jupiter Chords*, Electroclash Stab*, Flume Warp Chords* |
+| Keys | Dusty Keys, Tape Keys, Glass Bell, Rhodes Keys, House Piano, Felt Piano, Glass Celeste, Sweetener Bells* |
 | Arp | Euphoric Trance Arp, Glitter Arp, Night Drive Arp, Harp Cascade, Bubble Arp, House Stab Arp (hold a chord) |
-| Shimmer & FX | Glitter Shimmer, Vowel Chops, Riser Sweep, Shimmer Swell, Sparkle Bells, Laser Zap, Euphoric Build |
+| Shimmer & FX | Glitter Shimmer, Vowel Chops, Riser Sweep, Shimmer Swell, Sparkle Bells, Laser Zap, Euphoric Build, Bloghouse Siren* |
 
 ## Quick guide: Drums
 
@@ -86,7 +93,8 @@ Drums follows Ableton's Drum Rack notes:
 | D#2 | Ride |
 
 - **Kits:** pick one from the **Kit** menu, or step through with the **<** and **>** buttons. Kits are grouped by type.
-- **Play groove:** loops a short beat in the kit's style. Leave it on and step through kits to compare them.
+- **Play groove:** loops a short beat in the kit's style. Leave it on and step through kits to compare them. It stops by itself when Ableton starts playing, so it never plays over your track.
+- **Crunch** (Kit Master): hard-clips the loudest hits so the kit gets denser and punchier while quiet hats and ghost notes stay clean.
 - **Sound menu on each pad:** every kit picks a sound for each pad (for example a 909 clap, a conga or a tambourine). You can swap any pad to any sound of its kind.
 - **Play** on a pad plays just that drum.
 
@@ -96,3 +104,8 @@ Drums follows Ableton's Drum Rack notes:
 | UK House | Southbank Garage (two-step garage), Peckham Warehouse (punchy 909 house), Night Bus Deep (deep, dusty house) |
 | EDM | Mainstage (big room), Drop Zone (heavy bass drops), Neon Festival (progressive and electro) |
 | General | Live Room (acoustic kit), 808 Classic, Lo-Fi Tape, Pop Clean |
+| Pop & Trap (new) | Sweetener Pop (Ariana-style knock kick, layered clap, hat rolls), Wonky Crunch (Flume-style, crunchy and squashed) |
+| Disco & French House (new) | Robot Disco (Daft Punk-style four on the floor, open hats, syndrum) |
+| Cinematic (new) | Cinematic Glow (Odesza-style boom, huge clap, marching rolls and toms) |
+| Garage & Jungle (new) | Pink Garage Breaks (PinkPantheress-style rimshot backbeat, swung shakers, chopped breaks, clipped hard) |
+| Electroclash (new) | Dare Electroclash (The Dare-style crunchy kick, dirty snare, cowbell, fast hats) |

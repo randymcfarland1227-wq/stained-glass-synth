@@ -24,7 +24,7 @@ struct SynthParams
     float glideSec = 0.0f, velSens = 0.5f;
     bool  mono = false;
     int   filterMode = 0;
-    float cutoff = 8000.0f, reso = 0.2f, envAmt = 0.0f, keyTrack = 0.3f;
+    float cutoff = 8000.0f, reso = 0.2f, envAmt = 0.0f, keyTrack = 0.3f, accent = 0.0f;
     float aA = 0.005f, aD = 0.3f, aS = 0.8f, aR = 0.3f;
     float fA = 0.005f, fD = 0.3f, fS = 0.0f, fR = 0.3f;
     float lfoToCutoff = 0.0f, lfoToVolume = 0.0f, lfoToPitch = 0.0f;
@@ -130,6 +130,8 @@ public:
 
     juce::AudioProcessorValueTreeState apvts;
     juce::MidiKeyboardState keyboardState;
+    std::atomic<bool> hostIsPlaying { false };   // Ableton's transport is running
+    std::atomic<int> hostNoteCount { 0 };        // note-ons that came from the track (not the on-screen keyboard)
     std::function<void()> onProgramChanged; // UI hook (message thread)
 
 private:

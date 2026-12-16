@@ -111,6 +111,41 @@ const std::vector<Kit>& kits()
           { { "kick", "Pop Punch" }, { "snare", "Trap Tight" }, { "clap", "Garage Tight" }, { "rim", "909 Rim" },
             { "snap", "Finger Snap (original)" }, { "chat", "Trap Tick" }, { "ohat", "909 Crisp" }, { "perc", "Clave" }, { "perc2", "Shaker" },
             { "ltom", "808 Tom" }, { "htom", "808 Tom" }, { "crash", "Festival Crash" }, { "ride", "Ride" } } },
+        // ---- v6: kits after Randy's reference artists
+        { "Sweetener Pop", "Pop & Trap", "Ariana-style pop and R&B: a knocking kick, layered clap and snap, shimmering hats and rolls.", {
+            { "kick_level", 0.95f }, { "clap_level", 0.75f }, { "snap_level", 0.6f }, { "chat_level", 0.55f },
+            { "room", 0.2f }, { "room_size", 0.5f }, { "glue", 0.45f }, { "crunch", 0.25f } },
+          { { "kick", "Pop Knock" }, { "snare", "Trap Tight" }, { "clap", "Layered Pop Clap" }, { "rim", "909 Rim" },
+            { "snap", "Trap Snap" }, { "chat", "Pop Shimmer Hat" }, { "ohat", "909 Crisp" }, { "perc", "Glass Perc (original)" }, { "perc2", "Shaker" },
+            { "ltom", "808 Tom" }, { "htom", "808 Tom" }, { "crash", "Sizzle" }, { "ride", "Ride Bell" } } },
+        { "Wonky Crunch", "Pop & Trap", "Flume-style: a crunchy short kick, a hard snap snare, ticking hats and a heavy, squashed sound.", {
+            { "kick_decay", 0.8f }, { "snare_level", 0.85f }, { "room", 0.2f }, { "room_size", 0.4f }, { "glue", 0.6f }, { "crunch", 0.55f } },
+          { { "kick", "Electroclash Crunch" }, { "snare", "Garage Crack" }, { "clap", "808 Clap" }, { "rim", "909 Rim" },
+            { "snap", "Trap Snap" }, { "chat", "Trap Tick" }, { "ohat", "808 Metal" }, { "perc", "Laser Zap" }, { "perc2", "Clave" },
+            { "ltom", "808 Tom" }, { "htom", "808 Tom" }, { "crash", "Sizzle" }, { "ride", "909 Ride" } } },
+        { "Robot Disco", "Disco & French House", "Daft Punk disco: a warm thump on every beat, a real snare and claps, open hats on the offbeat and a syndrum.", {
+            { "ohat_level", 0.55f }, { "clap_level", 0.6f }, { "room", 0.25f }, { "room_size", 0.55f }, { "glue", 0.5f }, { "crunch", 0.15f } },
+          { { "kick", "Disco Thump" }, { "snare", "Disco Snare" }, { "clap", "Disco Hand Clap" }, { "rim", "Side Stick" },
+            { "snap", "Tambourine" }, { "chat", "Acoustic Hat" }, { "ohat", "Disco Open Hat" }, { "perc", "808 Cowbell" }, { "perc2", "Shaker" },
+            { "ltom", "Disco Syndrum" }, { "htom", "Disco Syndrum" }, { "crash", "Acoustic Crash" }, { "ride", "Ride" } } },
+        { "Cinematic Glow", "Cinematic", "Odesza-style: a deep boom, a huge clap, marching snare rolls, big toms and woodblock fills.", {
+            { "kick_decay", 1.2f }, { "clap_level", 0.8f }, { "ltom_level", 0.8f }, { "htom_level", 0.7f },
+            { "room", 0.45f }, { "room_size", 0.9f }, { "glue", 0.4f } },
+          { { "kick", "Cinematic Boom" }, { "snare", "Marching Snare" }, { "clap", "Big Cinematic Clap" }, { "rim", "Wood Tick" },
+            { "snap", "Finger Snap (original)" }, { "chat", "Trap Tick" }, { "ohat", "909 Crisp" }, { "perc", "Woodblock" }, { "perc2", "Shaker" },
+            { "ltom", "Cinematic Tom" }, { "htom", "Cinematic Tom" }, { "crash", "Festival Crash" }, { "ride", "Sizzle" } } },
+        { "Pink Garage Breaks", "Garage & Jungle", "PinkPantheress-style: a tight kick, a rimshot backbeat, quiet swung shakers and chopped breakbeat hits, clipped hard.", {
+            { "rim_level", 0.85f }, { "snap_level", 0.45f }, { "chat_level", 0.5f },
+            { "room", 0.15f }, { "room_size", 0.4f }, { "glue", 0.45f }, { "crunch", 0.6f } },
+          { { "kick", "Break Kick" }, { "snare", "Break Snare" }, { "clap", "Garage Tight" }, { "rim", "Garage Rimshot" },
+            { "snap", "Shaker" }, { "chat", "Break Hat" }, { "ohat", "Break Hat" }, { "perc", "Bongo" }, { "perc2", "Tambourine" },
+            { "ltom", "Low Conga" }, { "htom", "Low Conga" }, { "crash", "Sizzle" }, { "ride", "Ride" } } },
+        { "Dare Electroclash", "Electroclash", "The Dare and bloghouse: a crunchy kick on every beat, a dirty snare and clap, cowbell and fast hats.", {
+            { "kick_level", 0.95f }, { "snare_level", 0.85f }, { "clap_level", 0.7f }, { "perc_level", 0.45f },
+            { "room", 0.18f }, { "room_size", 0.45f }, { "glue", 0.55f }, { "crunch", 0.45f } },
+          { { "kick", "Electroclash Crunch" }, { "snare", "Electroclash Snare" }, { "clap", "808 Clap" }, { "rim", "909 Rim" },
+            { "snap", "Tambourine" }, { "chat", "808 Metal" }, { "ohat", "909 Crisp" }, { "perc", "808 Cowbell" }, { "perc2", "Shaker" },
+            { "ltom", "909 Tom" }, { "htom", "909 Tom" }, { "crash", "Festival Crash" }, { "ride", "909 Ride" } } },
     };
     return list;
 }
@@ -180,6 +215,73 @@ const Groove& grooveFor (const char* category)
         g.hits.push_back ({ 0, Ride, 0.6f }); g.hits.push_back ({ 8, Ride, 0.5f }); g.hits.push_back ({ 16, Ride, 0.6f });
         return g;
     }();
+    static const Groove popTrap = []
+    {
+        // pop and trap at 140: knocking kick, backbeat clap and snap, hat rolls at the end of each bar
+        Groove g { 140.0, 0.5f, {} };
+        for (int b : { 0, 6, 11, 16, 22, 26 }) g.hits.push_back ({ b, Kick, 1.0f });
+        for (int b : { 8, 24 }) { g.hits.push_back ({ b, Clap, 0.9f }); g.hits.push_back ({ b, Snap, 0.7f }); g.hits.push_back ({ b, Snare, 0.6f }); }
+        for (int b = 0; b < 32; b += 2) if (b != 14 && b != 30) g.hits.push_back ({ b, ClosedHat, b % 4 ? 0.5f : 0.75f });
+        for (int b : { 13, 14, 15, 29, 30, 31 }) g.hits.push_back ({ b, ClosedHat, 0.45f });
+        g.hits.push_back ({ 20, Perc, 0.6f });
+        g.hits.push_back ({ 0, Crash, 0.6f });
+        return g;
+    }();
+    static const Groove disco = []
+    {
+        // disco and French house at 118: four on the floor, offbeat open hats, 16th hats and claps on 2 and 4
+        Groove g { 118.0, 0.54f, {} };
+        for (int b = 0; b < 32; b += 4) g.hits.push_back ({ b, Kick, 1.0f });
+        for (int b : { 4, 12, 20, 28 }) { g.hits.push_back ({ b, Snare, 0.85f }); g.hits.push_back ({ b, Clap, 0.75f }); }
+        for (int b = 2; b < 32; b += 4) g.hits.push_back ({ b, OpenHat, 0.7f });
+        for (int b = 0; b < 32; ++b) if (b % 4 != 2) g.hits.push_back ({ b, ClosedHat, b % 2 ? 0.4f : 0.55f });
+        for (int b : { 10, 26 }) g.hits.push_back ({ b, Perc, 0.55f });
+        for (int b : { 29, 30, 31 }) g.hits.push_back ({ b, b == 31 ? LowTom : HighTom, 0.75f });
+        return g;
+    }();
+    static const Groove cinematic = []
+    {
+        // cinematic at 100: big half-time kick and clap, marching snare roll and toms into bar three
+        Groove g { 100.0, 0.5f, {} };
+        for (int b : { 0, 10, 16, 19 }) g.hits.push_back ({ b, Kick, 1.0f });
+        for (int b : { 8, 24 }) g.hits.push_back ({ b, Clap, 0.9f });
+        for (int b = 0; b < 24; b += 2) g.hits.push_back ({ b, ClosedHat, b % 4 ? 0.4f : 0.6f });
+        for (int b : { 6, 14, 22 }) g.hits.push_back ({ b, Perc, 0.55f });
+        for (int b = 24; b < 32; ++b) g.hits.push_back ({ b, Snare, 0.4f + 0.07f * (float) (b - 24) });
+        for (int b : { 26, 28, 30 }) g.hits.push_back ({ b, b == 30 ? LowTom : HighTom, 0.85f });
+        g.hits.push_back ({ 0, Crash, 0.8f });
+        return g;
+    }();
+    static const Groove garage = []
+    {
+        // garage and jungle at 141: kick on 1 and the "and" of 3, rimshot backbeat, quiet swung shakers and break ghost notes
+        Groove g { 141.0, 0.6f, {} };
+        for (int b : { 0, 10, 16, 26 }) g.hits.push_back ({ b, Kick, 1.0f });
+        for (int b : { 4, 12, 20, 28 }) g.hits.push_back ({ b, Rim, 0.95f });
+        for (int b : { 7, 15, 23, 30 }) g.hits.push_back ({ b, Snare, 0.4f });
+        g.hits.push_back ({ 31, Snare, 0.85f });
+        for (int b = 0; b < 32; b += 2) g.hits.push_back ({ b, Snap, 0.35f });
+        for (int b = 1; b < 32; b += 4) g.hits.push_back ({ b, Snap, 0.25f });
+        for (int b = 2; b < 32; b += 4) g.hits.push_back ({ b, ClosedHat, 0.5f });
+        for (int b : { 14 }) g.hits.push_back ({ b, OpenHat, 0.55f });
+        return g;
+    }();
+    static const Groove electroclash = []
+    {
+        // electroclash at 125: driving kick on every beat, snare and clap on 2 and 4, 16th hats and cowbell
+        Groove g { 125.0, 0.5f, {} };
+        for (int b = 0; b < 32; b += 4) g.hits.push_back ({ b, Kick, 1.0f });
+        for (int b : { 4, 12, 20, 28 }) { g.hits.push_back ({ b, Snare, 0.9f }); g.hits.push_back ({ b, Clap, 0.7f }); }
+        for (int b = 0; b < 32; ++b) g.hits.push_back ({ b, ClosedHat, b % 2 ? 0.35f : 0.6f });
+        for (int b : { 6, 14, 22, 30 }) g.hits.push_back ({ b, Perc, 0.55f });
+        g.hits.push_back ({ 0, Crash, 0.7f });
+        return g;
+    }();
+    if (std::strcmp (category, "Pop & Trap") == 0) return popTrap;
+    if (std::strcmp (category, "Disco & French House") == 0) return disco;
+    if (std::strcmp (category, "Cinematic") == 0) return cinematic;
+    if (std::strcmp (category, "Garage & Jungle") == 0) return garage;
+    if (std::strcmp (category, "Electroclash") == 0) return electroclash;
     if (std::strcmp (category, "UK House") == 0) return house;
     if (std::strcmp (category, "EDM") == 0) return edm;
     if (std::strcmp (category, "General") == 0) return general;
@@ -573,6 +675,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout MarbleDrumsProcessor::create
                                                              juce::String (kDrums[d].name) + " Sound", names,
                                                              std::max (0, choiceForModelName (d, kDrums[d].defaultModel))));
     }
+    // Added in version 6: hard-clip crunch on the whole kit (UK garage, jungle and electroclash drums lean on it).
+    l.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "crunch", 1 }, "Crunch", juce::NormalisableRange<float> (0, 1), 0.0f, pct));
     return l;
 }
 
@@ -663,6 +767,16 @@ void MarbleDrumsProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     if (sendBuf.getNumSamples() < n) sendBuf.setSize (2, n, false, false, true);
     sendBuf.clear();
 
+    // When Ableton plays (or notes arrive from the track), the preview groove stops so it never plays over the song.
+    bool hostPlays = false;
+    if (auto* ph = getPlayHead())
+        if (auto pos = ph->getPosition())
+            hostPlays = pos->getIsPlaying();
+    hostIsPlaying.store (hostPlays);
+    bool hostNotes = false;
+    for (const auto m : midi) if (m.getMessage().isNoteOn()) { hostNotes = true; break; }
+    if ((hostPlays || hostNotes) && grooveRequested.load()) grooveRequested.store (false);
+
     const bool wantGroove = grooveRequested.load();
     if (wantGroove && ! grooveOn) { grooveStep = 0; grooveCountdown = 1; }
     grooveOn = wantGroove;
@@ -726,13 +840,18 @@ void MarbleDrumsProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     }
 
     const float drive = 1.0f + glue * 3.0f, norm = 1.0f / std::tanh (drive);
+    // Crunch: hard-clip the loudest hits on the dry kit (up to about 8 dB off the peaks), with partial make-up,
+    // so kicks and snares get dense and loud while quiet hats and ghost notes pass through untouched.
+    const float crunch = apvts.getRawParameterValue ("crunch")->load();
+    const float clipThr = 1.0f - 0.6f * crunch, clipMakeup = 1.0f / std::sqrt (clipThr);
     const int chans = buffer.getNumChannels();
     float* R = chans > 1 ? buffer.getWritePointer (1) : nullptr;
     const float* wL = sendBuf.getReadPointer (0);
     const float* wR = sendBuf.getReadPointer (1);
     for (int i = 0; i < n; ++i)
     {
-        const float d = L[i];
+        float d = L[i];
+        if (crunch > 0.001f) d = juce::jlimit (-clipThr, clipThr, d) * clipMakeup;
         float l = d + wL[i] * 0.6f, r = d + wR[i] * 0.6f;
         if (glue > 0.001f) { l = std::tanh (l * drive) * norm; r = std::tanh (r * drive) * norm; }
         l *= gain; r *= gain;

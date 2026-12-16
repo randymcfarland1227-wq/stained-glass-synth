@@ -117,6 +117,53 @@ std::vector<Recipe> buildModels()
     m.push_back (Recipe ("Log Drum", FPerc).tone (110, 0.5f, 1, 1.6f).modes ({ 1.0f, 2.0f, 3.01f }, { 1.0f, 0.6f, 0.2f }, { 1.0f, 0.5f, 0.3f })
                      .pitch (0.15f, 0.02f).click (0.2f, 0.002f, 3000).mix (1, 0.2f));
     m.push_back (Recipe ("Laser Zap", FPerc).tone (120, 0.25f, 0.7f, 1, 1).pitch (25.0f, 0.04f).fx (1.5f).mix (1, 0.4f));
+
+    // ======================================================== v6 sounds (append only)
+    // Pop and R&B (Ariana), French house (Daft Punk), cinematic (Odesza), wonky (Flume),
+    // garage and jungle (PinkPantheress) and electroclash (The Dare).
+    m.push_back (Recipe ("Pop Knock", FKick).tone (60, 0.16f, 1, 3.5f).modes ({ 1.0f, 9.5f }, { 1.0f, 0.18f }, { 1.0f, 0.12f })
+                     .pitch (4.0f, 0.01f, 5.0f, 0.0015f).click (0.6f, 0.003f, 650).fx (1.6f).mix (1, 0.03f));
+    m.push_back (Recipe ("Disco Thump", FKick).tone (56, 0.26f, 1, 1.6f).modes (HEAD4, { 1.0f, 0.2f, 0.1f, 0.06f }, { 1.0f, 0.3f, 0.2f, 0.15f })
+                     .pitch (1.6f, 0.02f).noise (0.25f, 0.01f).filt (LP, 1800, 0.7f).click (0.3f, 0.003f, 2500).fx (1.2f, 16000, 12).mix (1, 0.06f, 0.1f));
+    m.push_back (Recipe ("Electroclash Crunch", FKick).tone (52, 0.3f, 1, 5.0f).pitch (3.0f, 0.02f, 8.0f, 0.002f)
+                     .click (0.55f, 0.004f, 3500).fx (2.4f, 11000, 7).mix (1, 0.04f));
+    m.push_back (Recipe ("Cinematic Boom", FKick).tone (40, 1.2f, 1, 1.5f).modes ({ 1.0f, 1.59f }, { 1.0f, 0.2f }, { 1.0f, 0.4f })
+                     .pitch (1.5f, 0.06f).noise (0.5f, 0.12f, 0.002f).filt (LP, 900, 0.7f).click (0.25f, 0.004f, 1500).mix (1, 0.25f));
+    m.push_back (Recipe ("Break Kick", FKick).tone (62, 0.18f).modes (HEAD4, { 1.0f, 0.4f, 0.25f, 0.15f }, { 1.0f, 0.35f, 0.25f, 0.2f })
+                     .pitch (0.5f, 0.02f).noise (0.6f, 0.01f).filt (LP, 3500, 0.7f, HP, 60, 0.7f).click (0.6f, 0.002f, 4000)
+                     .fx (1.4f, 14000, 10).mix (1, 0.1f, 0.2f));
+
+    m.push_back (Recipe ("Break Snare", FSnare).tone (195, 0.08f, 0.7f).modes (HEAD5, { 1.0f, 0.6f, 0.45f, 0.3f, 0.25f }, { 1.0f, 0.7f, 0.5f, 0.4f, 0.3f })
+                     .noise (1.0f, 0.15f, 0.002f).filt (BP, 3500, 0.6f, HP, 700, 0.7f).click (0.6f, 0.0015f, 7000)
+                     .fx (1.6f, 13000, 9).mix (1, 0.3f, 0.25f));
+    m.push_back (Recipe ("Disco Snare", FSnare).tone (200, 0.1f, 0.65f).modes (HEAD5, { 1.0f, 0.5f, 0.4f, 0.3f, 0.2f }, { 1.0f, 0.7f, 0.5f, 0.4f, 0.3f })
+                     .noise (0.75f, 0.18f, 0.003f).filt (BP, 3000, 0.5f, LP, 9000, 0.7f).click (0.35f, 0.002f, 5000).mix (1, 0.4f, 0.2f));
+    m.push_back (Recipe ("Electroclash Snare", FSnare).tone (230, 0.06f, 0.6f, 4.0f).noise (1.2f, 0.12f).filt (HP, 1500, 0.7f, LP, 12000, 0.7f)
+                     .click (0.4f, 0.0015f, 7000).fx (2.5f, 10000, 6).mix (1, 0.3f));
+    m.push_back (Recipe ("Marching Snare", FSnare).tone (240, 0.07f, 0.5f).modes (HEAD5, { 1.0f, 0.6f, 0.5f, 0.35f, 0.3f }, { 1.0f, 0.7f, 0.5f, 0.4f, 0.3f })
+                     .noise (1.1f, 0.12f, 0.001f).filt (BP, 5000, 0.8f, HP, 1200, 0.7f).click (0.7f, 0.001f, 9000).mix (1, 0.45f, 0.35f));
+
+    m.push_back (Recipe ("Layered Pop Clap", FClap).tone (210, 0.04f, 0.3f).noise (2.4f, 0.15f).claps (4, 0.007f, 0.0035f, 0.25f)
+                     .filt (BP, 1500, 1.1f, HP, 500, 0.7f).click (0.3f, 0.002f, 6000).fx (1.3f).mix (1, 0.45f));
+    m.push_back (Recipe ("Big Cinematic Clap", FClap).noise (2.4f, 0.45f).claps (8, 0.009f, 0.005f, 0.6f).filt (BP, 1100, 0.7f, HP, 300, 0.7f)
+                     .mix (1, 0.8f, 0.3f));
+    m.push_back (Recipe ("Disco Hand Clap", FClap).noise (2.0f, 0.1f).claps (5, 0.007f, 0.004f, 0.7f).filt (BP, 1700, 0.9f, LP, 8000, 0.7f)
+                     .fx (1.1f, 16000, 12).mix (1, 0.5f, 0.4f));
+
+    m.push_back (Recipe ("Garage Rimshot", FRim).tone (520, 0.025f, 0.8f, 1.5f).modes ({ 1.0f, 2.3f, 3.9f }, { 1.0f, 0.6f, 0.4f }, { 1.0f, 0.6f, 0.4f })
+                     .noise (0.5f, 0.02f).filt (HP, 900, 0.7f).click (0.6f, 0.0015f, 7000).fx (1.8f).mix (1, 0.3f, 0.2f));
+
+    m.push_back (Recipe ("Disco Open Hat", FHat).noise (0.8f, 0.07f).metal (0.6f, 1.4f).filt (HP, 6500, 0.7f, BP, 9500, 0.7f).mix (1, 0.2f, 0.25f));
+    m.push_back (Recipe ("Pop Shimmer Hat", FHat).noise (1.0f, 0.035f).metal (0.2f, 1.1f).filt (HP, 9500, 0.7f, LP, 18000, 0.7f).mix (1, 0.18f, 0.1f));
+    m.push_back (Recipe ("Break Hat", FHat).noise (0.7f, 0.045f, 0.0008f).metal (0.45f, 1.8f).filt (HP, 5000, 0.7f, LP, 12000, 0.7f)
+                     .click (0.3f, 0.002f, 6000).fx (1.2f, 14000, 10).mix (1, 0.2f, 0.35f));
+
+    m.push_back (Recipe ("Cinematic Tom", FTom).tone (80, 0.7f, 1, 1.3f).modes (HEAD4, { 1.0f, 0.35f, 0.2f, 0.15f }, { 1.0f, 0.5f, 0.35f, 0.3f })
+                     .pitch (0.2f, 0.08f).noise (0.3f, 0.05f).filt (LP, 1800, 0.7f).click (0.3f, 0.003f, 3000).mix (1, 0.5f, 0.2f));
+    m.push_back (Recipe ("Disco Syndrum", FTom).tone (180, 0.3f, 1, 1.2f).pitch (1.2f, 0.25f).noise (0.15f, 0.04f).filt (LP, 5000, 0.7f).mix (1, 0.35f));
+
+    m.push_back (Recipe ("Trap Snap", FPerc).noise (1.6f, 0.06f).claps (2, 0.004f, 0.002f, 0.1f).filt (BP, 2500, 1.4f, HP, 1500, 0.7f)
+                     .click (0.4f, 0.001f, 8000).mix (1, 0.35f));
     return m;
 }
 } // namespace

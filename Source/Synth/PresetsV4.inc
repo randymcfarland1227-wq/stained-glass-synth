@@ -1,14 +1,14 @@
         // ======================================================== v4 sounds
         // ---------------------------------------------------------------- Bass
-        { "Festival Reese", "Bass", "EDM and drum and bass reese: two wide saws rubbing against each other, rolling slowly.", {
+        { "Festival Reese", "Bass", "EDM and drum and bass reese: two stacks of wide saws rubbing against each other, with a phasing sweep that rolls every half bar.", {
             { "mono", 1 }, { "glide", 0.04f }, { "vel_sens", 0.12f },
-            { "oscA_wave", 0 }, { "oscA_voices", 2 }, { "oscA_detune", 0.32f },
-            { "oscB_wave", 0 }, { "oscB_voices", 2 }, { "oscB_detune", 0.2f }, { "oscB_oct", -1 }, { "oscB_level", 0.45f },
+            { "oscA_wave", 0 }, { "oscA_voices", 3 }, { "oscA_detune", 0.5f },
+            { "oscB_wave", 0 }, { "oscB_voices", 2 }, { "oscB_detune", 0.2f }, { "oscB_oct", 0 }, { "oscB_semi", 0 }, { "oscB_level", 0.6f },
             { "sub_level", 0.45f }, { "width", 0.5f },
-            { "flt_cutoff", 950 }, { "flt_reso", 0.2f }, { "flt_key", 0.2f },
+            { "flt_type", 3 }, { "flt_cutoff", 600 }, { "flt_reso", 0.35f }, { "flt_key", 0.2f },
             { "amp_attack", 0.003f }, { "amp_sustain", 1.0f }, { "amp_release", 0.1f },
-            { "lfo_rate", 0 }, { "lfo_shape", 1 }, { "lfo_cutoff", 0.3f },
-            { "fx_drive_type", 0 }, { "fx_drive", 0.35f }, { "fx_chorus", 0.0f }, { "fx_space_mix", 0.0f }, { "master_vol", -1.8f }, { "low_mono", 150 }, { "fx_glue", 0.55f }, { "fx_delay_mix", 0.0f }, { "fx_pump", 0.0f }, { "connect", 0.1f } } },
+            { "lfo_rate", 2 }, { "lfo_shape", 1 }, { "lfo_cutoff", 0.45f },
+            { "fx_drive_type", 2 }, { "fx_drive", 0.3f }, { "fx_chorus", 0.0f }, { "fx_space_mix", 0.0f }, { "master_vol", 2.2f }, { "low_mono", 150 }, { "fx_glue", 0.55f }, { "fx_delay_mix", 0.0f }, { "fx_pump", 0.0f }, { "connect", 0.1f } } },
         { "Future Saw Bass", "Bass", "Big, bright future-bass drop bass: a focused saw stack that slides between notes. Turn up Pump for the sidechain feel.", {
             { "mono", 1 }, { "glide", 0.05f }, { "vel_sens", 0.12f },
             { "oscA_wave", 0 }, { "oscA_voices", 4 }, { "oscA_detune", 0.25f },
