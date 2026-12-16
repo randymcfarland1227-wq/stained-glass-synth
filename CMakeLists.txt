@@ -116,3 +116,6 @@ if(SG_BUILD_TESTS)
     target_link_libraries(VocalTest PRIVATE juce::juce_audio_utils juce::juce_dsp juce::juce_audio_formats
         PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
 endif()
+
+# ---- Vocal Tune lives in its own file
+include(cmake/VocalTune.cmake)
