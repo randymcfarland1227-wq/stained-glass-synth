@@ -15,6 +15,17 @@ These plugins are built just for you and aren't notarized by Apple, so macOS ask
 - **19 new synth sounds** and **6 new drum kits** built after Ariana Grande, Daft Punk, Odesza, Flume, PinkPantheress and The Dare.
 - New in Synths: an **Accent** knob (harder notes open the filter more) and a **Low pass 24 (acid)** filter. New in Drums: a **Crunch** knob that hard-clips the loudest hits, the way garage, jungle and electroclash drums are made.
 
+**Where to start for each of your references:**
+
+| Sound like | Synths | Drums kit |
+|---|---|---|
+| Ariana Grande | Silk Glide Bass, Knock 808, Bubble R&B Bass, Sweetener Bells, R&B Silk Pad, Pop Synth Brass | Sweetener Pop |
+| Daft Punk | Disco Octave Bass, Filter House Bass, Robot Talk Bass, Robot Vocoder Lead, Funk Talkbox Lead, Disco Strings, French Filter Chords | Robot Disco |
+| Odesza | Muffled Saw Bass, Bounce Saw Bass, Odesza Bounce Chords, Cinematic Glow Pad, Vocal Chop Pluck, Glass Marimba | Cinematic Glow |
+| Flume | Flume Warble Bass, Flume Warp Chords, Vocal Chop Pluck | Wonky Crunch |
+| PinkPantheress | 2-Step Organ Bass, Jungle Sub, Y2K Jupiter Chords, Ringtone Lead, Baroque Sparkle, Dreamy Garage Pad | Pink Garage Breaks |
+| The Dare | Acid Squelch Bass, Electroclash Roar, Indie Sleaze Pulse, Acid Squelch Lead, Electroclash Stab, Bloghouse Siren | Dare Electroclash |
+
 **Updating from an earlier version:** quit Ableton, run the new installer, open Ableton and press **Rescan**. The new version replaces the old one, and projects you saved before still open with the same sounds. In Ableton the plugins now show as **Synths** and **Drums** (the files on disk keep their old names, Stained Glass and Marble Drums, so the update lands on top of the old ones).
 
 ## Option A: the installer (recommended)
