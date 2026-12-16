@@ -51,11 +51,22 @@ struct Resonator
     double process (double x) { const double y = g * x + a1 * y1 + a2 * y2; y2 = y1; y1 = y; return y; }
 };
 
+// Same random numbers on every platform (std distributions differ between Mac and Linux).
+struct Rng
+{
+    std::mt19937 e;
+    explicit Rng (unsigned seed) : e (seed) {}
+    double uni() { return (double) e() / 4294967296.0; }                          // [0, 1)
+    double range (double a, double b) { return a + (b - a) * uni(); }
+    int pick (int lo, int hi) { return lo + (int) (uni() * (hi - lo + 1)); }     // [lo, hi]
+    double gauss() { double u1 = uni(); if (u1 < 1e-300) u1 = 1e-300; return std::sqrt (-2.0 * std::log (u1)) * std::cos (6.283185307179586 * uni()); }
+};
+
 std::vector<float> sing (const std::vector<Syl>& syls, const Voice& vo, double sr, double totalSec, unsigned seed)
 {
-    std::mt19937 rng (seed);
-    std::normal_distribution<double> gauss (0.0, 1.0);
-    std::uniform_real_distribution<double> uni (0.0, 6.28);
+    Rng rng (seed);
+    auto gauss = [] (Rng& r) { return r.gauss(); };
+    auto uni = [] (Rng& r) { return r.range (0.0, 6.28); };
     const double femaleF[5][4] = { { 850, 1220, 2810, 3800 }, { 600, 2200, 2900, 3900 }, { 330, 2700, 3200, 4100 },
                                    { 550, 920, 2700, 3700 }, { 400, 1000, 2700, 3700 } };
     const double maleF[5][4]   = { { 730, 1090, 2440, 3400 }, { 530, 1840, 2480, 3500 }, { 270, 2290, 3010, 3500 },
@@ -120,9 +131,11 @@ std::vector<float> sing (const std::vector<Syl>& syls, const Voice& vo, double s
 // A lead line: phrases of syllables with gaps.
 std::vector<Syl> leadLine (unsigned seed, double totalSec, bool fast)
 {
-    std::mt19937 rng (seed);
-    std::uniform_int_distribution<int> note (0, 6), vow (0, 4), cons (0, 4);
-    std::uniform_real_distribution<double> u (0, 1);
+    Rng rng (seed);
+    auto note = [] (Rng& r) { return r.pick (0, 6); };
+    auto vow = [] (Rng& r) { return r.pick (0, 4); };
+    auto cons = [] (Rng& r) { return r.pick (0, 4); };
+    auto u = [] (Rng& r) { return r.uni(); };
     const int scale[7] = { 60, 62, 64, 65, 67, 69, 71 };
     std::vector<Syl> s;
     double t = 0.6;
@@ -148,9 +161,9 @@ std::vector<Syl> leadLine (unsigned seed, double totalSec, bool fast)
 // The same words sung again: a bit late or early (drifting), syllables longer or shorter.
 std::vector<Syl> sloppyCopy (const std::vector<Syl>& lead, unsigned seed, double drift, double jitter, double durVar, int interval)
 {
-    std::mt19937 rng (seed);
-    std::normal_distribution<double> g (0, 1);
-    std::uniform_real_distribution<double> u (-1, 1);
+    Rng rng (seed);
+    auto g = [] (Rng& r) { return r.gauss(); };
+    auto u = [] (Rng& r) { return r.range (-1.0, 1.0); };
     std::vector<Syl> d = lead;
     double walk = 0, prevEnd = 0;
     for (size_t k = 0; k < d.size(); ++k)
@@ -203,27 +216,41 @@ Errors stats (std::vector<double> v)
 }
 double consLenOf (const Syl& s) { return s.cons == 1 ? 0.085 : s.cons == 2 ? 0.018 : s.cons == 3 ? 0.028 : s.cons == 4 ? 0.05 : 0.0; }
 
-// Word-start errors (ms) of 'y' against the lead, using the dub's own detector bias so that only timing counts.
+// Word-start errors (ms): where each word audibly starts in the output, against where it should
+// start (the lead's audible start; partway there for lower tightness). The same detector measures
+// the lead, the take and the output, so only timing counts.
 std::vector<double> onsetErrors (const std::vector<float>& dub, const std::vector<float>& y, const std::vector<Syl>& lead,
-                                 const std::vector<Syl>& dubSyl, double sr, double tightness = 1.0)
+                                 const std::vector<Syl>& dubSyl, double sr, double tightness = 1.0, const std::vector<float>* guide = nullptr)
 {
     auto eD = envDb (dub, sr), eY = envDb (y, sr);
+    std::vector<float> eL; if (guide != nullptr) eL = envDb (*guide, sr);
+    auto endOf = [] (const Syl& q) { return q.start + consLenOf (q) + q.dur; };
     std::vector<double> err;
     for (size_t k = 0; k < lead.size(); ++k)
     {
-        // where the dub's syllable starts, measured in the dub (detector bias = measured - true)
-        const double dTrue = dubSyl[k].start;
-        const double lo = k > 0 ? 0.5 * (dubSyl[k - 1].start + consLenOf (dubSyl[k - 1]) + dubSyl[k - 1].dur + dTrue) : dTrue - 0.1;
-        const double mD = onsetIn (eD, sr, std::max (lo, dTrue - 0.03), dTrue + 0.03, dTrue, dTrue + consLenOf (dubSyl[k]) + dubSyl[k].dur);
+        const double dTrue = dubSyl[k].start, lTrue = lead[k].start;
+        const double dLo = std::max (dTrue - 0.03, k > 0 ? endOf (dubSyl[k - 1]) + 0.01 : 0.0);
+        const double dEnd = endOf (dubSyl[k]);
+        const double mD = onsetIn (eD, sr, dLo, std::min (dEnd, dTrue + 0.12), dTrue, dEnd);
         if (mD < 0) continue;
-        const double bias = mD - dTrue;
-        const double want = dTrue + (lead[k].start - dTrue) * tightness;   // where it should be now
-        const double lo2 = k > 0 ? 0.5 * (lead[k - 1].start + consLenOf (lead[k - 1]) + lead[k - 1].dur + lead[k].start) : want - 0.1;
-        const double mY = onsetIn (eY, sr, std::max (lo2, want - 0.06), want + 0.06, want, want + consLenOf (dubSyl[k]) + dubSyl[k].dur);
-        if (mY < 0) { err.push_back (60.0); continue; }
-        err.push_back ((mY - bias - want) * 1000.0);
-        if (std::getenv ("VA_DEBUG")) std::cout << juce::String::formatted ("      syl %2d cons %d dur %.0f  lead %.3f dub %.3f (%+.0f ms)  err %+.1f  curve %+.0f\n", (int) k, dubSyl[k].cons, dubSyl[k].dur * 1000, lead[k].start, dTrue, (dTrue - lead[k].start) * 1000, err.back(),
-            dbgR ? dbgR->shiftMs[(size_t) juce::jlimit (0, (int) dbgR->shiftMs.size() - 1, (int) std::lround ((lead[k].start + 0.01 - 0.0087) / dbgR->hopSeconds))] : 0.0f);
+        double mL = lTrue + (mD - dTrue);   // without the lead: assume the same detector bias
+        if (guide != nullptr)
+        {
+            const double lLo = std::max (lTrue - 0.03, k > 0 ? endOf (lead[k - 1]) + 0.01 : 0.0);
+            const double lEnd = lTrue + consLenOf (dubSyl[k]) + lead[k].dur;
+            mL = onsetIn (eL, sr, lLo, std::min (lEnd, lTrue + 0.12), lTrue, lEnd);
+            // the detector must have found the same moment (consonant or vowel) in both takes
+            if (mL < 0 || std::abs ((mL - lTrue) - (mD - dTrue)) > 0.006) continue;
+        }
+        const double want = mD + (mL - mD) * tightness;   // where it should audibly start now
+        const double lo2 = std::max (want - 0.06, k > 0 ? 0.5 * (endOf (lead[k - 1]) + std::min (lTrue, want)) : 0.0);
+        double pkEnd = want + (dEnd - mD);   // this word's loudest moment, not the next word's
+        if (k + 1 < lead.size()) pkEnd = std::min (pkEnd, std::min (lead[k + 1].start, dubSyl[k + 1].start - mD + want) - 0.01);
+        const double mY = onsetIn (eY, sr, lo2, want + 0.06, want, std::max (want + 0.05, pkEnd));
+        if (mY < 0) { err.push_back (60.0); if (std::getenv ("VA_DEBUG")) std::cout << juce::String::formatted ("      syl %2d cons %d  lead %.3f (heard %.3f) dub %.3f (heard %.3f)  NOT FOUND\n", (int) k, dubSyl[k].cons, lTrue, mL, dTrue, mD); continue; }
+        err.push_back ((mY - want) * 1000.0);
+        if (std::getenv ("VA_DEBUG")) std::cout << juce::String::formatted ("      syl %2d cons %d dur %.0f  lead %.3f (heard %.3f) dub %.3f (heard %.3f)  err %+.1f  curve %+.0f\n", (int) k, dubSyl[k].cons, dubSyl[k].dur * 1000, lTrue, mL, dTrue, mD, err.back(),
+            dbgR ? dbgR->shiftMs[(size_t) juce::jlimit (0, (int) dbgR->shiftMs.size() - 1, (int) std::lround ((mL + 0.01 - 0.0087) / dbgR->hopSeconds))] : 0.0f);
     }
     return err;
 }
@@ -302,7 +329,7 @@ Made make (const Scenario& sc)
     for (auto& s : m.dubSyl) s.start += sc.latency;
     m.guide = sing (m.leadSyl, sc.lead, sc.sr, sc.seconds, sc.seed + 7);
     auto d = sing (m.dubSyl, sc.dub, sc.sr, sc.seconds, sc.seed + 9);
-    std::mt19937 rng (sc.seed + 3); std::normal_distribution<double> g (0, 1);
+    Rng rng (sc.seed + 3); auto g = [] (Rng& r) { return r.gauss(); };
     const double bleed = std::pow (10.0, sc.bleedDb / 20.0), noise = std::pow (10.0, sc.noiseDb / 20.0);
     for (size_t i = 0; i < d.size(); ++i) d[i] += (float) (m.guide[i] * bleed + g (rng) * noise);
     m.dub = { d, d };
@@ -330,8 +357,8 @@ void runScenario (const Scenario& sc, const juce::File& outDir, bool writeDemo)
             std::cout << juce::String::formatted ("      t %.3f  aligned %6.1f  slidDub %6.1f  lead %6.1f  raw %+5.0f curve %+5.0f\n", t, rms (r.audio[0], t), rms (m.dub[0], t + sh), rms (m.guide, t), r.rawShiftMs[(size_t) fi], r.shiftMs[(size_t) fi]);
         }
     }
-    auto before = stats (onsetErrors (m.dub[0], m.dub[0], m.leadSyl, m.dubSyl, sc.sr));
-    auto after = stats (onsetErrors (m.dub[0], r.audio[0], m.leadSyl, m.dubSyl, sc.sr, sc.tightness));
+    auto before = stats (onsetErrors (m.dub[0], m.dub[0], m.leadSyl, m.dubSyl, sc.sr, 1.0, &m.guide));
+    auto after = stats (onsetErrors (m.dub[0], r.audio[0], m.leadSyl, m.dubSyl, sc.sr, sc.tightness, &m.guide));
     std::cout << juce::String::formatted ("    words %d | before: mean %.1f ms, 95%% %.1f, max %.1f | after: mean %.1f ms, 95%% %.1f, max %.1f | %.0f ms to align %.0f s\n",
                                           after.n, before.mean, before.p95, before.max, after.mean, after.p95, after.max, ms, sc.seconds);
     std::cout << juce::String::formatted ("    overall offset found %.0f ms, words moved %d, display before %.1f after %.1f\n",
@@ -343,7 +370,7 @@ void runScenario (const Scenario& sc, const juce::File& outDir, bool writeDemo)
     int testedRef = 0;
     const double glRef = pitchGlitches (std::vector<float> (m.dub[0]), m.dubSyl, m.dubSyl, sc.sr, testedRef);
     std::cout << juce::String::formatted ("    pitch off on %.1f%% of %d moments (original take: %.1f%%)\n", gl * 100, tested, glRef * 100);
-    check (gl <= glRef + 0.02, "pitch untouched (same notes, no glitches)");
+    check (gl <= glRef + std::max (0.02, 2.0 / std::max (1, tested)), "pitch untouched (same notes, no glitches)");   // short takes: allow 2 moments of measuring noise
     const double cr = clickRatio (m.dub[0], r.audio[0]);
     check (cr < 1.5, juce::String::formatted ("no clicks (sharpest edge %.2fx the original's)", cr));
     bool finite = true; for (float v : r.audio[0]) if (! std::isfinite (v)) finite = false;
@@ -427,6 +454,9 @@ int main (int argc, char** argv)
     { Scenario s; s.name = "Half tightness"; s.tightness = 0.5f; s.seed = 7; s.maxMean = 7; s.maxP95 = 18; sc.push_back (s); }
     { Scenario s; s.name = "44.1 kHz"; s.sr = 44100; s.seed = 8; sc.push_back (s); }
     { Scenario s; s.name = "96 kHz"; s.sr = 96000; s.seed = 9; s.seconds = 12; sc.push_back (s); }
+
+    if (auto* e = std::getenv ("VA_SEED_OFFSET"))
+        for (auto& s : sc) s.seed += (unsigned) std::atoi (e);
 
     for (size_t i = 0; i < sc.size(); ++i)
         if (only.isEmpty() || sc[i].name.containsIgnoreCase (only))

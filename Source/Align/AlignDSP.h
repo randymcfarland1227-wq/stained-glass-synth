@@ -19,6 +19,9 @@
 #include <atomic>
 #include <functional>
 
+#ifndef VA_WORD_OFFSET_MODE
+ #define VA_WORD_OFFSET_MODE 0
+#endif
 namespace va
 {
 struct Settings
@@ -553,10 +556,33 @@ inline Result align (const std::vector<float>& guide, const std::vector<std::vec
             }
             merged.push_back (x);
         }
+        // Hold each word start back to the quietest moment before it (up to 150 ms), so the
+        // consonant that leads into the word moves with it and any timing change happens in the
+        // gap between words, where it can't be heard.
+        std::vector<int> valley (merged.size(), -1);
+        {
+            const int back = (int) std::ceil (0.150 * sr / an.hop);
+            for (size_t q = 0; q < merged.size(); ++q)
+            {
+                const int ja = merged[q].ja;
+                const int lo = std::max ({ 1, ja - back, q > 0 ? merged[q - 1].ja + mergeGap / 2 : 1 });
+                int best = -1; float bestDb = 1e9f;
+                for (int j = lo; j <= ja - pre / 2; ++j)
+                    if (D.loudDb[(size_t) j] < bestDb - 0.01f) { bestDb = D.loudDb[(size_t) j]; best = j; }
+                float peak = -1e9f;
+                for (int j = ja; j <= std::min (D.numFrames - 1, ja + attack); ++j) peak = std::max (peak, D.loudDb[(size_t) j]);
+                if (best >= 0 && bestDb < peak - 9.0f)
+                {
+                    valley[q] = best;
+                    merged[q].lo = std::min (merged[q].lo, best - 2);
+                }
+            }
+        }
         for (size_t q = 0; q + 1 < merged.size(); ++q)
             if (merged[q].hi >= merged[q + 1].lo)
             {
-                const int cut = (merged[q].ja + merged[q + 1].ja) / 2;
+                int cut = (merged[q].ja + merged[q + 1].ja) / 2;
+                if (valley[q + 1] > merged[q].ja) cut = juce::jlimit (merged[q].ja + 1, merged[q + 1].ja - 1, valley[q + 1]);
                 merged[q].hi = cut; merged[q + 1].lo = cut + 1;
             }
 
@@ -575,6 +601,20 @@ inline Result align (const std::vector<float>& guide, const std::vector<std::vec
             }
             if (ia < 0 || bestD > 2.0) continue;
             double v = o[(size_t) ia];
+            // A word start often sits in the gap before the guide's word, where the offset is only
+            // interpolated. Take it from inside the word instead (both singing, first ~100 ms).
+            if (VA_WORD_OFFSET_MODE == 1 || ! valid[(size_t) ia])
+            {
+                std::vector<double> vals;
+                for (int i = ia + 3; i <= std::min (N - 1, ia + 25); ++i) if (valid[(size_t) i]) vals.push_back (o[(size_t) i]);
+                if (vals.size() >= 4)
+                {
+                    std::nth_element (vals.begin(), vals.begin() + (long) vals.size() / 2, vals.end());
+                    const double vw = vals[vals.size() / 2];
+                    const int ib = (int) std::lround (A.ja - vw);
+                    if (ib >= 0 && ib < N) { v = vw; ia = ib; }
+                }
+            }
             // refine where the guide is starting something too
             bool didRefine = false;
             float gOn = 0, gAct = 0;
