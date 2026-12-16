@@ -289,14 +289,19 @@ public:
         vbLp.design (Biquad::LowPass, std::min (5000.0, 0.45 * sr), 0.707, sr);
         detLp1.design (Biquad::LowPass, 1000.0, 0.707, sr);
         detLp2.design (Biquad::LowPass, 1000.0, 0.707, sr);
+        // pitch marks use a gentler low cut than the reader: the steeper one shifts where in the cycle
+        // the marks land from note to note, which a harmony far above (an octave and a 5th) can hear
+        mkHp.design (Biquad::HighPass, 60.0, 0.707, sr);
+        mkLp1.design (Biquad::LowPass, 1000.0, 0.707, sr);
+        mkLp2.design (Biquad::LowPass, 1000.0, 0.707, sr);
         reset();
     }
 
     void reset()
     {
-        raw.assign ((size_t) kRing, 0.0f); det.assign ((size_t) kRing, 0.0f); src.assign ((size_t) kRing, 0.0f); vb.assign ((size_t) kRing, 0.0f);
+        raw.assign ((size_t) kRing, 0.0f); det.assign ((size_t) kRing, 0.0f); mk.assign ((size_t) kRing, 0.0f); src.assign ((size_t) kRing, 0.0f); vb.assign ((size_t) kRing, 0.0f);
         w = 0; nextHop = hop + (int64_t) (win + tauMax) * decim;
-        detHp.reset(); detHp2.reset(); detLp1.reset(); detLp2.reset(); hfHp.reset(); srcHp1.reset(); srcHp2.reset(); vbHp1.reset(); vbHp2.reset(); vbLp.reset();
+        detHp.reset(); detHp2.reset(); detLp1.reset(); detLp2.reset(); mkHp.reset(); mkLp1.reset(); mkLp2.reset(); hfHp.reset(); srcHp1.reset(); srcHp2.reset(); vbHp1.reset(); vbHp2.reset(); vbLp.reset();
         setSrcCutoff (60.0);
         rangeValid = false; voiceCentre = 60; centreLevel = 0; holdHops = 0; lastGoodPeriod = 0; lastGoodMidi = 0;
         echoHist.assign ((size_t) (1.3 * sr / hop) + 4, EchoSlot {}); echoPos = 0; echoLock = false; echoCleared = false; notePeak = 0; prevM = 0; noteFrames = 0;
@@ -348,6 +353,7 @@ public:
                 const float x = in[done + i];
                 raw[(size_t) (w & kMask)] = x;
                 det[(size_t) (w & kMask)] = detLp2.process (detLp1.process (detHp2.process (detHp.process (x))));
+                mk[(size_t) (w & kMask)] = mkLp2.process (mkLp1.process (mkHp.process (x)));
                 // what the harmony grains are cut from: the voice with everything well below its own
                 // pitch taken out (bass and kick bleed would otherwise be chopped into a rumble)
                 src[(size_t) (w & kMask)] = srcHp2.process (srcHp1.process (x));
@@ -537,8 +543,12 @@ private:
                 int cb = c;
                 for (int t = c - r; t <= c + r; ++t) if (dprime[(size_t) t] < dprime[(size_t) cb]) cb = t;
                 // a near perfect repeat at the longer period is the voice itself (nothing in bleed repeats that cleanly)
-                const bool clearlyLonger = dprime[(size_t) cb] < 0.06f && dprime[(size_t) cb] < 0.35f * dprime[(size_t) base];
-                if (! clearlyLonger && shortIsVoice (baseFit, upperFit ((double) cb, start, win * decim), focus)) continue;
+                // ...as long as the voice's upper harmonics agree. A bass note an octave or two under the voice
+                // in the bleed also repeats cleanly at the longer period, but adds nothing up there.
+                const float cbFit = upperFit ((double) cb, start, win * decim);
+                const bool upperAgrees = cbFit >= 0 && baseFit >= 0 && cbFit < 0.5f * baseFit;
+                const bool clearlyLonger = upperAgrees && dprime[(size_t) cb] < 0.06f && dprime[(size_t) cb] < 0.35f * dprime[(size_t) base];
+                if (! clearlyLonger && shortIsVoice (baseFit, cbFit, focus)) continue;
                 if (dprime[(size_t) cb] < 0.5f * dprime[(size_t) base] - 0.02f && dprime[(size_t) cb] < bestD) { best = cb; bestD = dprime[(size_t) cb]; }
             }
         }
@@ -569,11 +579,28 @@ private:
                     for (int t = c - r; t <= c + r; ++t) if (dprime[(size_t) t] < dprime[(size_t) cb]) cb = t;
                     const double mBest = 69.0 + 12.0 * std::log2 (dsr / (double) best / 440.0);
                     const double mHalf = mBest + 12.0;
-                    if (dprime[(size_t) cb] < 0.35f && std::abs (mHalf - voiceCentre) + 3.0 < std::abs (mBest - voiceCentre))
+                    // never when the longer period is a near perfect repeat and the shorter one isn't (that is the voice itself)
+                    const bool longIsClean = dprime[(size_t) best] < 0.06f && dprime[(size_t) best] < 0.35f * dprime[(size_t) cb];
+                    if (! longIsClean && dprime[(size_t) cb] < 0.35f && std::abs (mHalf - voiceCentre) + 3.0 < std::abs (mBest - voiceCentre))
                     {
                         const float fs = upperFit ((double) cb, start, win * decim);
                         if (shortIsVoice (fs, bestFit, focus)) { best = cb; bestFit = fs; moved = true; }
                     }
+                }
+            }
+            // Half the period, when the voice's upper harmonics say so on their own: they repeat just as
+            // cleanly there, which a voice really an octave lower can't do (its odd harmonics would be out of
+            // step). Under heavy bleed the low end (bass, kick, the echo of the last note) can hide this from
+            // the whole-mix reading.
+            if (! moved && bestFit >= 0)
+            {
+                const int c = (int) std::lround ((double) best / 2), r = std::max (1, c / 25);
+                if (c - r >= lo)
+                {
+                    int cb = c;
+                    for (int t = c - r; t <= c + r; ++t) if (dprime[(size_t) t] < dprime[(size_t) cb]) cb = t;
+                    const float fs = upperFit ((double) cb, start, win * decim);
+                    if (fs >= 0 && fs < 0.05f && fs < 1.6f * bestFit && dprime[(size_t) cb] < 0.9f) { best = cb; bestFit = fs; moved = true; }
                 }
             }
             if (! moved && bestFit > 0.25f)
@@ -756,7 +783,10 @@ private:
         if (voiced && ! held && 1.0f - dmin > 0.8f)
         {
             const float m = midiOf (period);
-            if (! rangeValid || takeOver) { voiceCentre = m; centreLevel = rms; rangeValid = true; }
+            // Starting over (first notes, or the voice clearly taking over) only from a moment that is
+            // unmistakable, so the first instant of a note read an octave off can't move the whole range.
+            const bool sure = dmin < 0.1f;
+            if (! rangeValid || takeOver) { if (sure) { voiceCentre = m; centreLevel = rms; rangeValid = true; } }
             else if (rms > centreLevel * 0.3f) { voiceCentre += 0.02f * (m - voiceCentre); centreLevel += 0.02f * (rms - centreLevel); }
         }
 
@@ -861,7 +891,7 @@ private:
                 int64_t bestPos = s0; float bestV = -1;
                 for (int64_t p = s0; p < s0 + (int64_t) P; ++p)
                 {
-                    const float v = det[(size_t) (p & kMask)];
+                    const float v = mk[(size_t) (p & kMask)];
                     if (v > bestV) { bestV = v; bestPos = p; }
                 }
                 pushMark ({ (double) bestPos, P, true });
@@ -879,7 +909,7 @@ private:
                 double xy = 0, e = 0, er = 0;
                 for (int k = -h; k < h; k += D)
                 {
-                    const float a = det[(size_t) ((lastInt + k) & kMask)], b = det[(size_t) ((c + k) & kMask)];
+                    const float a = mk[(size_t) ((lastInt + k) & kMask)], b = mk[(size_t) ((c + k) & kMask)];
                     xy += (double) a * b; e += (double) b * b; er += (double) a * a;
                 }
                 return xy / std::sqrt (er * e + 1e-20);
@@ -1046,9 +1076,9 @@ private:
     FFT fft;
     std::vector<float> fre, fim, seg, dprime, specRe, specIm;
     std::vector<double> cum;
-    std::vector<float> raw, det, src, vb, grainBuf, grainWin;
+    std::vector<float> raw, det, mk, src, vb, grainBuf, grainWin;
     int64_t w = 0, nextHop = 0;
-    Biquad detHp, detHp2, detLp1, detLp2, hfHp, srcHp1, srcHp2, vbHp1, vbHp2, vbLp;
+    Biquad detHp, detHp2, detLp1, detLp2, mkHp, mkLp1, mkLp2, hfHp, srcHp1, srcHp2, vbHp1, vbHp2, vbLp;
     double srcFc = 60.0, eFull = 0, eHf = 0;
     float envMaxFull = 0;
     // bleed and echo handling: the singer's usual pitch, the last clearly sung period, held moments
