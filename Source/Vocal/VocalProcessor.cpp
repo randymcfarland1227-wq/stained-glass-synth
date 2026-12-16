@@ -54,11 +54,11 @@ const std::vector<VocalPreset>& VocalChainProcessor::presets()
             { "echo", .12f }, { "echo_time", 3 }, { "reverb", .2f }, { "reverb_type", 1 }, { "room", .35f } } },
         { "Big Chorus Lead", "General", "Bigger and wider for choruses: thicker, brighter, a light double and a hall.",
           { { "low_cut", 110 }, { "mud", .55f }, { "deess", .65f }, { "compress", .75f }, { "thick", .45f }, { "smooth", .5f },
-            { "body", 0.5f }, { "presence", 3 }, { "air", 5 }, { "sheen", .4f }, { "warmth", .3f }, { "double", .3f },
+            { "body", 0.5f }, { "presence", 3 }, { "air", 4.5f }, { "sheen", .3f }, { "warmth", .25f }, { "double", .3f },
             { "echo", .15f }, { "echo_time", 2 }, { "echo_fb", .3f }, { "reverb", .28f }, { "reverb_type", 2 }, { "room", .4f } } },
         { "Warm and Close", "General", "Soft and intimate, right on the mic: tube warmth, more chest, rounder top, very little space.",
           { { "low_cut", 80 }, { "mud", .35f }, { "deess", .55f }, { "compress", .6f }, { "thick", .3f }, { "smooth", .55f },
-            { "body", 2.5f }, { "presence", 0 }, { "air", 1.5f }, { "sheen", 0 }, { "character", 1 }, { "warmth", .45f },
+            { "body", 2.5f }, { "presence", 0 }, { "air", 1.5f }, { "sheen", 0 }, { "character", 1 }, { "warmth", .35f },
             { "reverb", .1f }, { "reverb_type", 0 }, { "room", .3f } } },
         { "Just Clean (no effects)", "General", "Clean-up, compression, de-ess and tone only, no echo or reverb. Use it with your own sends.",
           { { "compress", .6f }, { "smooth", .35f }, { "presence", 2 }, { "air", 3.5f }, { "sheen", .15f }, { "warmth", .15f },
@@ -67,17 +67,17 @@ const std::vector<VocalPreset>& VocalChainProcessor::presets()
         // ---------------- In the style of the artists Randy listed
         { "Ari Silk Lead", "Inspired by", "Ariana Grande style lead: silky and airy, heavily but smoothly compressed, breathy top, lush plate and soft tape echo.",
           { { "low_cut", 110 }, { "noise", .3f }, { "mud", .5f }, { "deess", .8f }, { "deess_freq", 7000 }, { "compress", .8f },
-            { "thick", .35f }, { "smooth", .6f }, { "body", -0.5f }, { "presence", 1 }, { "air", 6.5f }, { "sheen", .5f },
+            { "thick", .35f }, { "smooth", .6f }, { "body", -0.5f }, { "presence", 1 }, { "air", 5 }, { "sheen", .35f },
             { "warmth", .2f }, { "double", .15f }, { "echo", .16f }, { "echo_style", 2 }, { "echo_time", 3 }, { "echo_fb", .3f },
             { "reverb", .32f }, { "reverb_type", 1 }, { "room", .55f } } },
         { "Ari Cloud Stack", "Inspired by", "Ariana Grande style harmony stack: thin, airy doubles spread wide into a cloud behind the lead.",
           { { "low_cut", 230 }, { "noise", .35f }, { "mud", .65f }, { "deess", .9f }, { "deess_freq", 6500 }, { "compress", .85f },
-            { "thick", .2f }, { "smooth", .65f }, { "body", -3 }, { "presence", -1 }, { "air", 6.5f }, { "sheen", .45f },
+            { "thick", .2f }, { "smooth", .65f }, { "body", -3 }, { "presence", -1 }, { "air", 5.5f }, { "sheen", .3f },
             { "warmth", .15f }, { "double", .85f }, { "echo", .1f }, { "echo_time", 2 }, { "echo_fb", .3f },
             { "reverb", .5f }, { "reverb_type", 2 }, { "room", .6f } } },
         { "Ari Whisper Ad-libs", "Inspired by", "Ariana Grande style ad-libs and whispers: breathy, wide and echoing off into the space.",
           { { "low_cut", 200 }, { "mud", .6f }, { "deess", .85f }, { "compress", .8f }, { "smooth", .6f }, { "body", -2 },
-            { "presence", 1 }, { "air", 7.5f }, { "sheen", .55f }, { "double", .5f }, { "echo", .4f }, { "echo_time", 4 },
+            { "presence", 1 }, { "air", 6 }, { "sheen", .4f }, { "double", .5f }, { "echo", .4f }, { "echo_time", 4 },
             { "echo_fb", .45f }, { "reverb", .4f }, { "reverb_type", 1 }, { "room", .65f } } },
         { "Instant Crush Robot", "Inspired by", "Daft Punk Instant Crush feel: your voice through a 20-band vocoder that follows your notes, blended with the real voice.",
           { { "low_cut", 120 }, { "compress", .7f }, { "smooth", .4f }, { "presence", 2 }, { "air", 2 }, { "sheen", .2f },
@@ -92,15 +92,15 @@ const std::vector<VocalPreset>& VocalChainProcessor::presets()
             { "echo_fb", .5f }, { "reverb", .55f }, { "reverb_type", 3 }, { "room", .6f }, { "pump", .2f } } },
         { "Flume Pump", "Inspired by", "Flume style: gritty, bright and squashed, with the echoes and space pumping to the beat.",
           { { "low_cut", 160 }, { "compress", .8f }, { "thick", .45f }, { "smooth", .4f }, { "presence", 2.5f }, { "air", 4.5f },
-            { "sheen", .55f }, { "character", 2 }, { "warmth", .4f }, { "double", .3f }, { "echo", .25f }, { "echo_style", 2 },
+            { "sheen", .4f }, { "character", 2 }, { "warmth", .3f }, { "double", .3f }, { "echo", .25f }, { "echo_style", 2 },
             { "echo_time", 1 }, { "echo_fb", .35f }, { "reverb", .35f }, { "reverb_type", 2 }, { "room", .5f }, { "pump", .65f } } },
         { "Pink Bedroom", "Inspired by", "PinkPantheress style: soft, close and light, thinned out with a touch of lo-fi crunch and a small room.",
           { { "low_cut", 180 }, { "noise", .3f }, { "mud", .45f }, { "deess", .6f }, { "compress", .55f }, { "smooth", .5f },
-            { "body", -2 }, { "presence", 2 }, { "air", 3.5f }, { "sheen", .2f }, { "character", 4 }, { "warmth", .35f },
+            { "body", -2 }, { "presence", 2 }, { "air", 3.5f }, { "sheen", .2f }, { "character", 4 }, { "warmth", .25f },
             { "double", .35f }, { "echo", .1f }, { "echo_time", 1 }, { "echo_fb", .2f }, { "reverb", .14f }, { "reverb_type", 0 }, { "room", .3f } } },
         { "Dare Electroclash", "Inspired by", "The Dare style: dry, deadpan and in your face, squeezed hard through a blown-out radio tone with a slap echo.",
           { { "low_cut", 150 }, { "mud", .3f }, { "deess", .45f }, { "compress", .85f }, { "thick", .5f }, { "smooth", .2f },
-            { "body", -1 }, { "presence", 4 }, { "air", 1 }, { "sheen", 0 }, { "character", 3 }, { "warmth", .7f },
+            { "body", -1 }, { "presence", 4 }, { "air", 1 }, { "sheen", 0 }, { "character", 3 }, { "warmth", .5f },
             { "echo", .35f }, { "echo_style", 1 }, { "echo_fb", .15f }, { "reverb", .05f }, { "reverb_type", 0 }, { "room", .2f } } },
 
         // ---------------- Harmonies
@@ -124,7 +124,7 @@ const std::vector<VocalPreset>& VocalChainProcessor::presets()
             { "reverb", .18f }, { "reverb_type", 0 }, { "room", .5f } } },
         { "Acoustic Warm", "Acoustic", "Singer-songwriter warmth: tube color, fuller low mids, soft top, gentle tape echo.",
           { { "low_cut", 75 }, { "noise", .15f }, { "mud", .3f }, { "deess", .5f }, { "compress", .55f }, { "thick", .2f },
-            { "smooth", .45f }, { "body", 2 }, { "presence", 0.5f }, { "air", 2 }, { "character", 1 }, { "warmth", .45f },
+            { "smooth", .45f }, { "body", 2 }, { "presence", 0.5f }, { "air", 2 }, { "character", 1 }, { "warmth", .35f },
             { "echo", .08f }, { "echo_style", 2 }, { "echo_fb", .2f }, { "reverb", .22f }, { "reverb_type", 1 }, { "room", .45f } } },
         { "Acoustic Live Room", "Acoustic", "Clear and present with a bigger, live-sounding room.",
           { { "low_cut", 80 }, { "noise", .1f }, { "mud", .4f }, { "deess", .5f }, { "deess_freq", 7000 }, { "compress", .55f },
@@ -134,7 +134,7 @@ const std::vector<VocalPreset>& VocalChainProcessor::presets()
         // ---------------- Creative
         { "Future Bass Vocal", "Creative", "Bright, airy and polished, with a big space and dotted echo for drops and builds.",
           { { "low_cut", 130 }, { "mud", .55f }, { "deess", .75f }, { "compress", .8f }, { "thick", .3f }, { "smooth", .5f },
-            { "body", -1 }, { "presence", 2.5f }, { "air", 6 }, { "sheen", .45f }, { "warmth", .3f }, { "double", .35f },
+            { "body", -1 }, { "presence", 2.5f }, { "air", 5 }, { "sheen", .35f }, { "warmth", .25f }, { "double", .35f },
             { "echo", .22f }, { "echo_time", 2 }, { "echo_fb", .4f }, { "reverb", .4f }, { "reverb_type", 2 }, { "room", .7f }, { "pump", .3f } } },
         { "Ad-libs and Throws", "Creative", "Thinner, wider and echoey, for ad-libs and end-of-line throws.",
           { { "low_cut", 220 }, { "mud", .6f }, { "deess", .7f }, { "compress", .75f }, { "smooth", .5f }, { "body", -2 },
@@ -233,7 +233,7 @@ void VocalChainProcessor::prepareToPlay (double sampleRate, int)
         for (auto* f : { &hp1[c], &hp2[c], &mud[c], &xLo1[c], &xLo2[c], &xHi1[c], &xHi2[c], &body[c], &presence[c], &air[c], &harsh[c],
                          &osHp1[c], &osHp2[c], &osLp1[c], &osLp2[c], &exHp1[c], &exHp2[c], &exPost[c] }) f->reset();
         dcX[c] = dcY[c] = 0;
-        const double r2 = 2.0 * sr;
+        const double r2 = kOs * sr;
         exHp1[c].design (EQ::HighPass, 3500.0, 0.5412, 0, r2); exHp2[c].design (EQ::HighPass, 3500.0, 1.3066, 0, r2);
         exPost[c].design (EQ::HighPass, 5000.0, 0.7071, 0, r2);
         harsh[c].design (EQ::BandPass, 3000.0, 1.1, 0, sr);
@@ -248,8 +248,13 @@ void VocalChainProcessor::prepareToPlay (double sampleRate, int)
     c_noiseAtt = msToCoef (1.0f, sr);  c_noiseRel = msToCoef (60.0f, sr);
     c_gainOpen = msToCoef (2.0f, sr);  c_gainClose = msToCoef (120.0f, sr);
     c_sibAtt = msToCoef (0.5f, sr);    c_sibRel = msToCoef (50.0f, sr);
+    // detectors are smoothed (RMS) and gains glide, so no stage moves fast enough to distort the voice
+    c_detRms = msToCoef (4.0f, sr);
+    c_sibGainAtt = msToCoef (1.5f, sr); c_sibGainRel = msToCoef (60.0f, sr);
+    c_compAtt = msToCoef (4.0f, sr);   c_compRel = msToCoef (90.0f, sr);
+    pkHoldLen = (int) (0.006 * sr);
     c_rms = msToCoef (5.0f, sr);
-    c_pkAtt = msToCoef (0.3f, sr);     c_pkRel = msToCoef (70.0f, sr);      // fast "1176" stage
+    c_pkAtt = msToCoef (0.8f, sr);     c_pkRel = msToCoef (70.0f, sr);      // fast "1176" stage
     c_levRms = msToCoef (12.0f, sr);   c_levAtt = msToCoef (12.0f, sr);     // slow "LA-2A" stage
     c_sus = msToCoef (1200.0f, sr);
     c_thRms = msToCoef (3.0f, sr);     c_thAtt = msToCoef (1.0f, sr); c_thRel = msToCoef (90.0f, sr);
@@ -268,6 +273,7 @@ void VocalChainProcessor::prepareToPlay (double sampleRate, int)
     compMs = 0; compGrDb = 0; duckEnv = 0; matchDb = 0;
     peakEnvGr = 0; levMs = 0; levGr = 0; levSustain = 0; thickMs = 0; thickGr = 0;
     harshBand = harshFull = 0; harshGain = 1;
+    pkHold = 0; pkHoldLeft = 0;
     freeBeat = 0;
     compareMix = compare.load() ? 1.0f : 0.0f;
     for (auto* s : { &s_hp, &s_mud, &s_deessHz, &s_body, &s_presence, &s_air, &s_warmth, &s_double, &s_echo,
@@ -322,7 +328,7 @@ void VocalChainProcessor::updateFilters (bool force)
     if (force || ch != lastChar)
     {
         lastChar = ch;
-        const double r2 = 2.0 * sr;
+        const double r2 = kOs * sr;
         for (int c = 0; c < 2; ++c)
         {
             if (ch == 3)   // Radio: narrow, honky band like a cheap speaker or megaphone
@@ -370,7 +376,24 @@ void VocalChainProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::
         float* r = R != nullptr ? R + pos : tmpR;
         if (! stereoIn) std::copy (l, l + len, r);
         chunkBeat = ppq + pos / sr * bpm / 60.0;
+        // a broken sample from earlier in the track (NaN, infinity or absurdly loud) would poison every
+        // filter and echo for good, so it is replaced with silence or held to +24 dBFS on the way in
+        for (int i = 0; i < len; ++i)
+        {
+            l[i] = std::isfinite (l[i]) ? juce::jlimit (-16.0f, 16.0f, l[i]) : 0.0f;
+            r[i] = std::isfinite (r[i]) ? juce::jlimit (-16.0f, 16.0f, r[i]) : 0.0f;
+        }
         processChunk (l, r, len, stereoIn);
+        // safety net: if anything inside ever goes wrong, start clean at once instead of going silent
+        bool bad = false;
+        for (int i = 0; i < len; ++i)
+            if (! std::isfinite (l[i]) || ! std::isfinite (r[i]) || std::abs (l[i]) > 8.0f || std::abs (r[i]) > 8.0f) { bad = true; break; }
+        if (bad)
+        {
+            recoverState();
+            std::fill (l, l + len, 0.0f); std::fill (r, r + len, 0.0f);
+            ++recoveries;
+        }
         if (R == nullptr)
             for (int i = 0; i < len; ++i) l[i] = 0.5f * (l[i] + r[i]);
     }
@@ -380,6 +403,30 @@ void VocalChainProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::
     meterOut.store (gainToDb (peakOut));
     meterComp.store (maxComp); meterDeess.store (maxDeess); meterNoise.store (maxNoise); meterLimit.store (maxLimit);
     meterMatch.store (matchDb * s_match.value);
+}
+
+// Clears every filter, delay, echo, reverb and meter without allocating, so it can run mid-playback.
+void VocalChainProcessor::recoverState()
+{
+    inMeter.reset(); outMeter.reset();
+    doubler.reset(); echo.reset(); reverb.reset(); limiter.reset(); pitch.reset(); vocoder.reset();
+    oversampling.reset();
+    for (int c = 0; c < 2; ++c)
+    {
+        for (auto* f : { &hp1[c], &hp2[c], &mud[c], &xLo1[c], &xLo2[c], &xHi1[c], &xHi2[c], &body[c], &presence[c], &air[c], &harsh[c],
+                         &osHp1[c], &osHp2[c], &osLp1[c], &osLp2[c], &exHp1[c], &exHp2[c], &exPost[c] }) f->reset();
+        dcX[c] = dcY[c] = 0;
+    }
+    scLp1.reset(); scLp2.reset();
+    holdL = holdR = 0; holdCount = 0;
+    dryDelay.clear();
+    noiseEnv = 0; noiseGain = 1; deessBand = deessFull = 0; deessGain = 1;
+    compMs = 0; compGrDb = 0; duckEnv = 0; matchDb = 0;
+    peakEnvGr = 0; levMs = 0; levGr = 0; levSustain = 0; thickMs = 0; thickGr = 0;
+    harshBand = harshFull = 0; harshGain = 1;
+    pkHold = 0; pkHoldLeft = 0;
+    refDb = -24.0f; refSet = false;
+    fastTrack = (int) (1.5 * sr);
 }
 
 void VocalChainProcessor::processChunk (float* L, float* R, int n, bool)
@@ -476,7 +523,10 @@ void VocalChainProcessor::processChunk (float* L, float* R, int n, bool)
         if (compAmt > 0.001f)
         {
             // stage 1, fast peak catcher (1176 style): sample peaks, 0.3 ms attack, 70 ms release
-            const float a = std::max (std::abs (l), std::abs (r));
+            // peak held for about one cycle of a low note, so the gain doesn't follow the waveform itself
+            const float a0 = std::max (std::abs (l), std::abs (r));
+            if (a0 >= pkHold || --pkHoldLeft <= 0) { pkHold = a0 > pkHold ? a0 : std::max (a0, pkHold * 0.999f); pkHoldLeft = pkHoldLen; }
+            const float a = pkHold;
             const float over = gainToDb (a) - pkThr;
             const float want = over > 0.0f ? std::min (pkMax, over * pkSlope) : 0.0f;
             peakEnvGr = want > peakEnvGr ? want + (peakEnvGr - want) * c_pkAtt : want + (peakEnvGr - want) * c_pkRel;
@@ -522,10 +572,9 @@ void VocalChainProcessor::processChunk (float* L, float* R, int n, bool)
         if (smoothAmt > 0.001f)
         {
             const float bl = harsh[0].process (l), br = harsh[1].process (r);
-            const float band = std::max (std::abs (bl), std::abs (br)), full = std::max (std::abs (l), std::abs (r));
-            harshBand = band > harshBand ? band + (harshBand - band) * c_sibAtt : band + (harshBand - band) * c_compRel;
-            harshFull = full > harshFull ? full + (harshFull - full) * c_sibAtt : full + (harshFull - full) * c_compRel;
-            const float red = juce::jlimit (0.0f, smMax, (gainToDb (harshBand) - (gainToDb (harshFull) - smT)) * 0.7f);
+            harshBand = c_detRms * harshBand + (1.0f - c_detRms) * 0.5f * (bl * bl + br * br);
+            harshFull = c_detRms * harshFull + (1.0f - c_detRms) * 0.5f * (l * l + r * r);
+            const float red = juce::jlimit (0.0f, smMax, (powToDb (harshBand) - (powToDb (harshFull) - smT)) * 0.7f);
             const float target = dbToGain (-red);
             harshGain = target < harshGain ? target + (harshGain - target) * c_compAtt : target + (harshGain - target) * c_compRel;
             l -= (1.0f - harshGain) * bl; r -= (1.0f - harshGain) * br;
@@ -538,16 +587,14 @@ void VocalChainProcessor::processChunk (float* L, float* R, int n, bool)
         const float ll = xLo2[0].process (xLo1[0].process (l)), lr = xLo2[1].process (xLo1[1].process (r));
         if (deessAmt > 0.001f)
         {
-            const float band = std::max (std::abs (hl), std::abs (hr));
-            const float full = std::max (std::abs (l), std::abs (r));
-            deessBand = band > deessBand ? band + (deessBand - band) * c_sibAtt : band + (deessBand - band) * c_sibRel;
-            deessFull = full > deessFull ? full + (deessFull - full) * c_sibAtt : full + (deessFull - full) * c_sibRel;
-            const float bandDb = gainToDb (deessBand), fullDb = gainToDb (deessFull);
+            deessBand = c_detRms * deessBand + (1.0f - c_detRms) * 0.5f * (hl * hl + hr * hr);
+            deessFull = c_detRms * deessFull + (1.0f - c_detRms) * 0.5f * (l * l + r * r);
+            const float bandDb = powToDb (deessBand), fullDb = powToDb (deessFull);
             float red = 0.0f;
             if (bandDb > inLoud - 35.0f)
                 red = juce::jlimit (0.0f, sibMax, (bandDb - (fullDb - sibT)) * 0.8f);
             const float target = dbToGain (-red);
-            deessGain = target < deessGain ? target + (deessGain - target) * c_sibAtt : target + (deessGain - target) * c_sibRel;
+            deessGain = target < deessGain ? target + (deessGain - target) * c_sibGainAtt : target + (deessGain - target) * c_sibGainRel;
             maxDeess = std::max (maxDeess, -gainToDb (deessGain));
         }
         else deessGain = 1.0f;
@@ -582,7 +629,7 @@ void VocalChainProcessor::processChunk (float* L, float* R, int n, bool)
                         switch (ch)
                         {
                             case 1:   // Tube: warm, mostly even harmonics
-                            { const float k = 1.0f + 3.0f * w, b = 0.45f * w; s = (std::tanh (k * xn + b) - std::tanh (b)) / k; break; }
+                            { const float k = 1.0f + 2.0f * w, b = 0.3f * w; s = (std::tanh (k * xn + b) - std::tanh (b)) / k; break; }
                             case 2:   // Drive: gritty, clipped
                             { const float k = 1.0f + 14.0f * w; s = std::tanh (k * xn) * 0.126f / std::tanh (k * 0.126f); break; }   // same level at -18 dBFS
                             case 3:   // Radio: narrow honky band, overdriven
@@ -595,7 +642,7 @@ void VocalChainProcessor::processChunk (float* L, float* R, int n, bool)
                             }
                             case 4:   // Lo-fi: fewer bits, lower sample rate, a little grit
                             {
-                                const int hold = juce::jlimit (1, 12, (int) std::round (lerp (3.0f, 9.0f, w)));
+                                const int hold = juce::jlimit (1, 24, (int) std::round (lerp (6.0f, 18.0f, w)));
                                 if (c == 0) { if (++holdCount >= hold) holdCount = 0; }
                                 float& hv = c == 0 ? holdL : holdR;
                                 const float q = std::pow (2.0f, -lerp (9.0f, 5.0f, w));
@@ -614,7 +661,7 @@ void VocalChainProcessor::processChunk (float* L, float* R, int n, bool)
                     {
                         // Sheen: new harmonics made from the top of the voice, the "expensive" pop shine
                         const float hi = exHp2[c].process (exHp1[c].process (y)) * pre;
-                        const float e = exPost[c].process (std::tanh (5.0f * hi) / 5.0f) / pre;
+                        const float e = exPost[c].process (std::tanh (3.0f * hi) / 3.0f) / pre;
                         y += 2.2f * sh * e;
                     }
                     d[i] = y;
@@ -628,7 +675,7 @@ void VocalChainProcessor::processChunk (float* L, float* R, int n, bool)
     const int et = juce::jlimit (0, 5, (int) std::round (p_echoTime->load()));
     const bool slap = echo.style == vc::Echo::Slap;
     const float echoSamples = slap ? (float) (0.105 * sr) : (float) (kEchoBeats[et] * 60.0 / bpm * sr);
-    const float echoGain = (slap ? 1.4f : 2.0f) * s_echo.value, echoFb = s_echoFb.value, revGain = 0.8f * s_space.value;
+    const float echoGain = (slap ? 1.4f : 2.0f) * s_echo.value, echoFb = std::min (s_echoFb.value, 0.85f), revGain = 0.8f * s_space.value;
     const float outGain = dbToGain (s_output.value);
     const float dcR = 1.0f - (float) (2.0 * kPi * 12.0 / sr);
     const bool wantCompare = compare.load();

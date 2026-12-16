@@ -221,10 +221,165 @@ void writeWav (const juce::AudioBuffer<float>& b, const juce::File& f, double sr
             writer->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
         }
 }
+// ---- sound quality: a steady multi-tone "voice" whose tones sit exactly on FFT bins. A clean
+// (linear, steady) chain keeps all output on those bins; distortion, aliasing, warble and gain
+// ripple land between them. Reports that off-tone energy relative to the signal, overall and on top.
+struct Artifacts { float all, top; };
+Artifacts measureArtifacts (VocalChainProcessor& p, double sr, float levelDb, std::function<void()> tweak = {})
+{
+    const int N = 16384; const double bin = sr / N;
+    const int total = (int) (8.0 * sr) + 4 * N;
+    juce::AudioBuffer<float> in (2, total); in.clear();
+    std::vector<int> bins; std::vector<float> amps;
+    juce::Random rnd (3);
+    for (int k = 0; k < 44; ++k)
+    {
+        const double f = 140.0 * std::pow (12000.0 / 140.0, k / 43.0);
+        int b = (int) std::round (f / bin) | 1;
+        while (! bins.empty() && b <= bins.back() + 2) b += 2;
+        bins.push_back (b);
+        const double fr = b * bin;
+        double a = fr < 900 ? 1.0 : std::pow (900.0 / fr, 1.1);           // vocal-like tilt
+        a *= 1.0 + 1.5 * std::exp (-std::pow (std::log (fr / 2800.0), 2) / 0.08);   // presence formant
+        amps.push_back ((float) a);
+    }
+    std::vector<double> ph (bins.size()); for (auto& x : ph) x = rnd.nextDouble() * 2 * vc::kPi;
+    double ms = 0;
+    for (int i = 0; i < total; ++i)
+    {
+        double v = 0; for (size_t k = 0; k < bins.size(); ++k) v += amps[k] * std::sin (2 * vc::kPi * bins[k] * bin * i / sr + ph[k]);
+        in.setSample (0, i, (float) v); ms += v * v;
+    }
+    const float g = (float) (std::pow (10.0, levelDb / 20.0) / std::sqrt (ms / total));
+    in.applyGain (0, 0, total, g); in.copyFrom (1, 0, in, 0, 0, total);
+    if (tweak) tweak();
+    auto out = run (p, in, sr, 512);
+    juce::dsp::FFT fft (14);
+    std::vector<float> buf (2 * N);
+    std::vector<double> pw (N / 2 + 1, 0.0);
+    for (int frame = 0; frame < 4; ++frame)
+        for (int c = 0; c < 2; ++c)
+        {
+            const int st = total - (4 - frame) * N;
+            for (int i = 0; i < N; ++i) buf[(size_t) i] = out.getSample (c, st + i);
+            std::fill (buf.begin() + N, buf.end(), 0.0f);
+            fft.performFrequencyOnlyForwardTransform (buf.data(), true);
+            for (int k = 0; k <= N / 2; ++k) pw[(size_t) k] += (double) buf[(size_t) k] * buf[(size_t) k];
+        }
+    std::vector<uint8_t> isTone (pw.size(), 0); for (int b : bins) isTone[(size_t) b] = 1;
+    double sigAll = 0, offAll = 0, sigTop = 0, offTop = 0;
+    for (int k = (int) (60 / bin); k < (int) (20000 / bin); ++k)
+    {
+        const bool top = k * bin >= 4000;
+        (isTone[(size_t) k] ? sigAll : offAll) += pw[(size_t) k];
+        if (top) (isTone[(size_t) k] ? sigTop : offTop) += pw[(size_t) k];
+    }
+    return { (float) (10 * std::log10 (offAll / sigAll + 1e-20)), (float) (10 * std::log10 (offTop / sigTop + 1e-20)) };
+}
+
+int qualityReport()
+{
+    const double sr = 48000;
+    const auto& presets = VocalChainProcessor::presets();
+    std::cout << "Off-tone energy (dB below the voice; lower is cleaner): full preset | dry chain only | top end (4k+) dry\n";
+    for (float level : { -18.0f, -10.0f })
+    {
+        std::cout << "Input " << level << " dB RMS\n";
+        for (int pi = 0; pi < (int) presets.size(); ++pi)
+        {
+            VocalChainProcessor a; a.setCurrentProgram (pi);
+            const auto full = measureArtifacts (a, sr, level);
+            VocalChainProcessor b; b.setCurrentProgram (pi);
+            const auto dry = measureArtifacts (b, sr, level, [&] { for (auto id : { "double", "echo", "reverb", "robot", "pump" }) setParam (b, id, 0.0f); });
+            std::printf ("  %-26s full %6.1f (top %6.1f) | dry %6.1f (top %6.1f)\n", presets[(size_t) pi].name, full.all, full.top, dry.all, dry.top);
+        }
+    }
+    std::cout << "Space effects alone (Just Clean + one effect at 0.5):\n";
+    for (auto id : { "double", "echo", "reverb" })
+        for (int t = 0; t < 4; ++t)
+        {
+            if (juce::String (id) == "double" && t > 0) break;
+            if (juce::String (id) == "echo" && t > 2) break;
+            VocalChainProcessor b; b.setCurrentProgram (3);
+            const auto r = measureArtifacts (b, sr, -18.0f, [&] {
+                setParam (b, id, 0.5f);
+                if (juce::String (id) == "echo") setParam (b, "echo_style", (float) t);
+                if (juce::String (id) == "reverb") setParam (b, "reverb_type", (float) t); });
+            std::printf ("  %-7s type %d  %6.1f (top %6.1f)\n", id, t, r.all, r.top);
+        }
+    return 0;
+}
+
+// ---- long-run stability: every preset, also with its space effects turned up, for minutes;
+// tails must die away, nothing may go NaN, and a broken sample from earlier in the track must not
+// silence the plugin
+int stabilityReport (int seconds)
+{
+    const double sr = 48000;
+    const auto& presets = VocalChainProcessor::presets();
+    auto vocal = makeVocal (sr, 30.0, -14.0f);
+    int bad = 0;
+    for (int pi = 0; pi < (int) presets.size(); ++pi)
+        for (int extreme = 0; extreme < 2; ++extreme)
+        {
+            VocalChainProcessor p; p.setCurrentProgram (pi);
+            if (extreme) for (auto [id, v] : std::vector<std::pair<const char*, float>> { { "reverb", 1.0f }, { "room", 1.0f }, { "echo", 1.0f }, { "echo_fb", 1.0f }, { "double", 1.0f } }) setParam (p, id, v);
+            PH ph; p.setPlayHead (&ph);
+            p.setRateAndBufferSizeDetails (sr, 512); p.prepareToPlay (sr, 512);
+            juce::MidiBuffer midi; juce::AudioBuffer<float> buf (2, 512);
+            const int N = vocal.audio.getNumSamples();
+            float maxTail = 0, earlyTail = 0; bool finite = true;
+            for (long pos = 0; pos < (long) seconds * (long) sr; pos += 512)
+            {
+                for (int i = 0; i < 512; ++i)
+                {
+                    // vocal for 30 s, then 10 s of digital silence, repeating
+                    const long t = (pos + i) % (long) (40 * sr);
+                    const float v = t < N ? vocal.audio.getSample (0, (int) t) : 0.0f;
+                    buf.setSample (0, i, v); buf.setSample (1, i, v);
+                }
+                p.processBlock (buf, midi);
+                double ms = 0;
+                for (int c = 0; c < 2; ++c) for (int i = 0; i < 512; ++i) { const float v = buf.getSample (c, i); if (! std::isfinite (v)) finite = false; ms += v * v; }
+                const long t = pos % (long) (40 * sr);
+                if (t > (long) (39 * sr)) maxTail = std::max (maxTail, (float) std::sqrt (ms / 1024));
+                if (t > (long) (31 * sr) && t < (long) (32 * sr)) earlyTail = std::max (earlyTail, (float) std::sqrt (ms / 1024));
+            }
+            const bool ok = finite && (maxTail < 0.001f || maxTail < 0.25f * earlyTail) && p.recoveries.load() == 0;
+            if (! ok) ++bad;
+            std::printf ("  %-26s %s finite %d, tail 1 s into silence %.5f, 9 s in %.5f, restarts %d\n", presets[(size_t) pi].name, extreme ? "(maxed)" : "       ", (int) finite, earlyTail, maxTail, p.recoveries.load());
+        }
+    for (int kind = 0; kind < 2; ++kind)
+    {
+        VocalChainProcessor p; p.setCurrentProgram (4);
+        PH ph; p.setPlayHead (&ph);
+        p.setRateAndBufferSizeDetails (sr, 512); p.prepareToPlay (sr, 512);
+        juce::MidiBuffer midi; juce::AudioBuffer<float> buf (2, 512);
+        double after = 0; bool finite = true;
+        for (int b = 0; b < (int) (20 * sr / 512); ++b)
+        {
+            for (int i = 0; i < 512; ++i)
+            {
+                float v = vocal.audio.getSample (0, (b * 512 + i) % vocal.audio.getNumSamples());
+                if (b == 400 && i < 200) v = kind == 0 ? std::numeric_limits<float>::quiet_NaN() : (i % 2 ? 1.0e30f : std::numeric_limits<float>::infinity());
+                buf.setSample (0, i, v); buf.setSample (1, i, v);
+            }
+            p.processBlock (buf, midi);
+            for (int c = 0; c < 2; ++c) for (int i = 0; i < 512; ++i) { const float v = buf.getSample (c, i); if (! std::isfinite (v)) finite = false; if (b > 600) after += v * v; }
+        }
+        const bool ok = finite && after > 1.0;
+        if (! ok) ++bad;
+        std::printf ("  %s sample from earlier in the track: output finite %d, sound afterwards %s\n", kind == 0 ? "Broken (NaN)" : "Huge", (int) finite, after > 1.0 ? "yes" : "NO");
+    }
+    std::cout << (bad ? "UNSTABLE\n" : "STABLE\n");
+    return bad;
+}
 } // namespace
 
 int main (int argc, char** argv)
 {
+    if (argc > 2 && juce::String (argv[2]) == "--quality") { juce::ScopedJuceInitialiser_GUI g; return qualityReport(); }
+    if (argc > 2 && juce::String (argv[2]) == "--stability") { juce::ScopedJuceInitialiser_GUI g; return stabilityReport (argc > 3 ? std::atoi (argv[3]) : 600); }
     juce::ScopedJuceInitialiser_GUI gui;
     const juce::File outDir (argc > 1 ? juce::String (argv[1]) : juce::File::getCurrentWorkingDirectory().getChildFile ("vocal-renders").getFullPathName());
     outDir.createDirectory();
@@ -487,6 +642,19 @@ int main (int argc, char** argv)
         if (auto os = f.createOutputStream()) png.writeImageToStream (img, *os);
     }
 
+    // clean sound: on presets without doubles, the chain must not add audible distortion or warble
+    for (int pi : { 0, 3, 16 })
+    {
+        VocalChainProcessor p; p.setCurrentProgram (pi);
+        const auto r = measureArtifacts (p, sr, -18.0f);
+        std::printf ("Distortion and warble, %s: %.1f dB (top end %.1f dB)\n", VocalChainProcessor::presets()[(size_t) pi].name, r.all, r.top);
+        check (r.all < -35.0f && r.top < -30.0f, juce::String ("clean sound on ") + VocalChainProcessor::presets()[(size_t) pi].name);
+    }
+    // a broken sample from earlier in the track must not silence the plugin
+    {
+        std::cout << "Broken input:\n";
+        if (stabilityReport (0) != 0) check (false, "plugin recovers from a broken sample");
+    }
     std::cout << (failures == 0 ? "ALL PASSED\n" : juce::String (failures) + " FAILURES\n");
     return failures == 0 ? 0 : 1;
 }

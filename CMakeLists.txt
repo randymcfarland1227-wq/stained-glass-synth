@@ -98,6 +98,7 @@ juce_add_plugin(VocalChain
     FORMATS ${VC_FORMATS}
     PRODUCT_NAME "Vocal Chain"
     PLUGIN_NAME "Vocal Chain"
+    VERSION 2.1.0
     DESCRIPTION "Vocal Chain by Randy McFarland"
     VST3_CATEGORIES Fx Dynamics EQ
     AU_MAIN_TYPE kAudioUnitType_Effect)

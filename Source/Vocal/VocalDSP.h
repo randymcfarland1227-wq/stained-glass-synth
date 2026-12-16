@@ -11,6 +11,7 @@ constexpr double kPi = 3.14159265358979323846;
 
 inline float dbToGain (float db) { return std::pow (10.0f, db * 0.05f); }
 inline float gainToDb (float g)  { return 20.0f * std::log10 (std::max (g, 1.0e-9f)); }
+inline float powToDb (float p)   { return 10.0f * std::log10 (std::max (p, 1.0e-18f)); }
 inline float msToCoef (float ms, double sr) { return (float) std::exp (-1.0 / std::max (1.0, ms * 0.001 * sr)); }
 template <typename T> T lerp (T a, T b, T t) { return a + (b - a) * t; }
 
@@ -108,68 +109,52 @@ struct DelayLine
     void prepare (int maxSamples) { buf.assign ((size_t) std::max (4, maxSamples + 4), 0.0f); w = 0; }
     void reset() { std::fill (buf.begin(), buf.end(), 0.0f); w = 0; }
     inline void push (float x) { buf[(size_t) w] = x; if (++w >= (int) buf.size()) w = 0; }
-    // delay in samples, measured from the most recently pushed sample (0 = that sample)
+    // delay in samples, measured from the most recently pushed sample (0 = that sample).
+    // 4-point Hermite interpolation: keeps the top end intact when the delay moves.
     inline float read (float d) const
     {
         const int n = (int) buf.size();
-        d = std::min (std::max (d, 0.0f), (float) (n - 3));
+        d = std::min (std::max (d, 1.0f), (float) (n - 4));
         float rp = (float) (w - 1) - d;
         while (rp < 0) rp += (float) n;
-        const int i0 = (int) rp; const float fr = rp - (float) i0;
-        const int i1 = (i0 + 1) % n;
-        // reading backwards in time: i0 is older than i1
-        return buf[(size_t) i0] + (buf[(size_t) i1] - buf[(size_t) i0]) * fr;
+        const int i1 = (int) rp; const float t = rp - (float) i1;
+        const int i0 = (i1 - 1 + n) % n, i2 = (i1 + 1) % n, i3 = (i1 + 2) % n;
+        const float y0 = buf[(size_t) i0], y1 = buf[(size_t) i1], y2 = buf[(size_t) i2], y3 = buf[(size_t) i3];
+        const float c1 = 0.5f * (y2 - y0), c2 = y0 - 2.5f * y1 + 2.0f * y2 - 0.5f * y3, c3 = 0.5f * (y3 - y0) + 1.5f * (y1 - y2);
+        return ((c3 * t + c2) * t + c1) * t + y1;
     }
 };
 
-// Small pitch shifts (a few cents) for doubles: two crossfaded read heads sweeping through a delay line.
-struct GrainShifter
-{
-    DelayLine d;
-    float phase = 0, window = 1000, base = 0;
-    void prepare (double sr, float windowMs, float baseMs)
-    {
-        window = (float) (windowMs * 0.001 * sr); base = (float) (baseMs * 0.001 * sr);
-        d.prepare ((int) (window + base) + 8); phase = 0;
-    }
-    void reset() { d.reset(); phase = 0; }
-    inline float process (float x, float ratio)
-    {
-        d.push (x);
-        phase += (1.0f - ratio) / window;
-        phase -= std::floor (phase);
-        float p2 = phase + 0.5f; if (p2 >= 1.0f) p2 -= 1.0f;
-        const float s1 = (float) std::sin (kPi * phase), s2 = (float) std::sin (kPi * p2);
-        return s1 * s1 * d.read (base + phase * window) + s2 * s2 * d.read (base + p2 * window);
-    }
-};
-
-// A second and third "take": the voice pitched a few cents sharp on the left and flat on the right,
-// slightly late, the way stacked pop vocals and studio doublers sound.
+// A second and third "take", left and right: each a copy of the voice a little late, with its timing
+// drifting slowly and smoothly (a few cents of pitch at most), the way tape doubling (ADT) works.
+// No grains or crossfades, so nothing flutters or swirls.
 struct Doubler
 {
-    GrainShifter sl, sr2;
-    EQ hpL, hpR;
+    DelayLine dl, dr;
+    EQ hpL, hpR, lpL, lpR;
     double sr = 48000;
-    float ph = 0;
+    double ph1 = 0, ph2 = 0, ph3 = 0, ph4 = 0;
 
     void prepare (double sampleRate)
     {
         sr = sampleRate;
-        sl.prepare (sr, 38.0f, 9.0f); sr2.prepare (sr, 43.0f, 15.0f);
-        hpL.design (EQ::HighPass, 200.0, 0.7, 0, sr); hpR.design (EQ::HighPass, 200.0, 0.7, 0, sr);
+        dl.prepare ((int) (0.05 * sr)); dr.prepare ((int) (0.05 * sr));
+        hpL.design (EQ::HighPass, 220.0, 0.7, 0, sr); hpR.design (EQ::HighPass, 220.0, 0.7, 0, sr);
+        lpL.design (EQ::LowPass, 9500.0, 0.6, 0, sr); lpR.design (EQ::LowPass, 9000.0, 0.6, 0, sr);
         reset();
     }
-    void reset() { sl.reset(); sr2.reset(); hpL.reset(); hpR.reset(); ph = 0; }
+    void reset() { dl.reset(); dr.reset(); hpL.reset(); hpR.reset(); lpL.reset(); lpR.reset(); ph1 = 0; ph2 = 0.3; ph3 = 0.55; ph4 = 0.8; }
 
     inline void process (float mono, float& outL, float& outR)
     {
-        ph += (float) (0.17 / sr); if (ph >= 1) ph -= 1;
-        const float drift = (float) std::sin (2 * kPi * ph) * 2.0f;           // cents
-        const float upR = std::pow (2.0f, (9.0f + drift) / 1200.0f);
-        const float dnR = std::pow (2.0f, (-9.0f + drift) / 1200.0f);
-        outL = hpL.process (sl.process (mono, upR));
-        outR = hpR.process (sr2.process (mono, dnR));
+        auto step = [this] (double& p, double hz) { p += hz / sr; if (p >= 1) p -= 1; return std::sin (2 * kPi * p); };
+        // two slow, unrelated drifts per side: about +-0.9 ms, which is at most about 2.5 cents of pitch
+        const double mL = 0.6 * step (ph1, 0.21) + 0.4 * step (ph2, 0.34);
+        const double mR = 0.6 * step (ph3, 0.17) + 0.4 * step (ph4, 0.29);
+        const float x = hpL.process (mono), xr = hpR.process (mono);
+        dl.push (x); dr.push (xr);
+        outL = lpL.process (dl.read ((float) ((0.024 + 0.0009 * mL) * sr)));
+        outR = lpR.process (dr.read ((float) ((0.033 + 0.0009 * mR) * sr)));
     }
 };
 
@@ -215,10 +200,11 @@ struct Echo
         }
         if (style == Tape)
         {
-            wow += (float) (0.55 / sr); if (wow >= 1) wow -= 1;
-            const float m = (float) std::sin (2 * kPi * wow);
-            const float yl = lpL.process (hpL.process (l.read (d * (1.0f + 0.0035f * m))));
-            const float yr = lpR.process (hpR.process (r.read (d * (1.0f - 0.0035f * m) + 0.011f * (float) sr)));
+            // gentle wow: +-0.1 ms, under 1 cent, so repeats sound warm, not seasick
+            wow += (float) (0.5 / sr); if (wow >= 1) wow -= 1;
+            const float m = (float) std::sin (2 * kPi * wow) * 0.0001f * (float) sr;
+            const float yl = lpL.process (hpL.process (l.read (d + m)));
+            const float yr = lpR.process (hpR.process (r.read (d - m + 0.011f * (float) sr)));
             l.push (in + std::tanh (1.4f * feedback * yl) / 1.4f);
             r.push (in + std::tanh (1.4f * feedback * yr) / 1.4f);
             outL = yl; outR = yr;
@@ -288,10 +274,10 @@ struct Reverb
         float scale, rt60, cutoff;
         switch (t)
         {
-            case Room:  scale = 0.40f + 0.45f * s; rt60 = 0.35f + 0.9f * s;  cutoff = 6500.0f - 2000.0f * s; preMs = 6;  modDepth = 0.0003f; break;
-            case Hall:  scale = 0.85f + 0.75f * s; rt60 = 1.8f + 2.6f * s;   cutoff = 6000.0f - 2000.0f * s; preMs = 40; modDepth = 0.0006f; break;
-            case Wash:  scale = 1.00f + 0.60f * s; rt60 = 4.0f + 6.0f * s;   cutoff = 5200.0f - 1500.0f * s; preMs = 60; modDepth = 0.0016f; break;
-            default:    scale = 0.45f + 0.50f * s; rt60 = 0.9f + 2.1f * s;   cutoff = 9500.0f - 2500.0f * s; preMs = 25; modDepth = 0.0005f; break;
+            case Room:  scale = 0.40f + 0.45f * s; rt60 = 0.35f + 0.9f * s;  cutoff = 6500.0f - 2000.0f * s; preMs = 6;  modDepth = 0.0f; break;
+            case Hall:  scale = 0.85f + 0.75f * s; rt60 = 1.8f + 2.6f * s;   cutoff = 6000.0f - 2000.0f * s; preMs = 40; modDepth = 0.0f; break;
+            case Wash:  scale = 1.00f + 0.60f * s; rt60 = 4.0f + 6.0f * s;   cutoff = 5200.0f - 1500.0f * s; preMs = 60; modDepth = 0.00006f; break;
+            default:    scale = 0.45f + 0.50f * s; rt60 = 0.9f + 2.1f * s;   cutoff = 9500.0f - 2500.0f * s; preMs = 25; modDepth = 0.0f; break;
         }
         for (int i = 0; i < N; ++i)
         {
@@ -308,7 +294,7 @@ struct Reverb
         float x = inLP.process (inHP.process (pre.read ((float) (preMs * 0.001 * sr))));
         for (auto& a : ap) x = a.process (x);
 
-        modPh += (float) (0.6 / sr); if (modPh >= 1) modPh -= 1;
+        modPh += (float) (0.35 / sr); if (modPh >= 1) modPh -= 1;
         const float mod = (float) (std::sin (2 * kPi * modPh) * modDepth * sr);
 
         float v[N];

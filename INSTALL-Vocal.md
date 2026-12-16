@@ -1,4 +1,4 @@
-# Vocal Chain (version 2)
+# Vocal Chain (version 2.1)
 
 One plugin with a full pop vocal chain, built the way pop engineers stack it: clean-up, a fast compressor into a smooth leveler, parallel thickening, tone and sheen, saturation, doubles, echo and reverb, plus a robot vocoder and tempo pump for creative sounds, with a safety limiter at the end.
 

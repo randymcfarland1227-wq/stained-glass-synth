@@ -91,6 +91,11 @@ private:
     // per-channel filters
     vc::EQ scLp1, scLp2;   // compressor sidechain: ignores S sounds
     float lastSignature = -1.0f; int fastTrack = 0; float c_fastTrack = 0;
+    int pkHoldLeft = 0, pkHoldLen = 288;
+    void recoverState();
+public:
+    std::atomic<int> recoveries { 0 };   // times the safety net had to restart the sound (tests)
+private:
     float refDb = -24.0f; bool refSet = false; float c_refUp = 0, c_refDown = 0;
     vc::EQ hp1[2], hp2[2], mud[2], xLo1[2], xLo2[2], xHi1[2], xHi2[2], body[2], presence[2], air[2], harsh[2];
     vc::EQ osHp1[2], osHp2[2], osLp1[2], osLp2[2], exHp1[2], exHp2[2], exPost[2];   // run at 2x rate (character, sheen)
@@ -102,7 +107,8 @@ private:
     vc::Echo echo;
     vc::Reverb reverb;
     vc::Limiter limiter;
-    juce::dsp::Oversampling<float> oversampling { 2, 1, juce::dsp::Oversampling<float>::filterHalfBandFIREquiripple, true, true };
+    static constexpr int kOs = 4;   // saturation runs at 4x the sample rate so its harmonics do not fold back as grit
+    juce::dsp::Oversampling<float> oversampling { 2, 2, juce::dsp::Oversampling<float>::filterHalfBandFIREquiripple, true, true };
     juce::AudioBuffer<float> dryDelay;   // input, delayed to line up with the processed sound
     int dryW = 0, latency = 0;
     float dcX[2] {}, dcY[2] {};
@@ -110,9 +116,9 @@ private:
     // followers
     float noiseEnv = 0, noiseGain = 1, deessBand = 0, deessFull = 0, deessGain = 1,
           compMs = 0, compGrDb = 0, duckEnv = 0, matchDb = 0, compareMix = 0,
-          peakEnvGr = 0, levMs = 0, levGr = 0, levSustain = 0, thickMs = 0, thickGr = 0, harshBand = 0, harshFull = 0, harshGain = 1;
+          pkHold = 0, peakEnvGr = 0, levMs = 0, levGr = 0, levSustain = 0, thickMs = 0, thickGr = 0, harshBand = 0, harshFull = 0, harshGain = 1;
     float c_noiseAtt = 0, c_noiseRel = 0, c_gainOpen = 0, c_gainClose = 0, c_sibAtt = 0, c_sibRel = 0,
-          c_rms = 0, c_compAtt = 0, c_compRel = 0, c_duckAtt = 0, c_duckRel = 0, c_match = 0, c_chunk = 0, c_compare = 0,
+          c_rms = 0, c_detRms = 0, c_sibGainAtt = 0, c_sibGainRel = 0, c_compAtt = 0, c_compRel = 0, c_duckAtt = 0, c_duckRel = 0, c_match = 0, c_chunk = 0, c_compare = 0,
           c_pkAtt = 0, c_pkRel = 0, c_levAtt = 0, c_levRms = 0, c_sus = 0, c_thAtt = 0, c_thRel = 0, c_thRms = 0;
     float maxPeakComp = 0, maxLevel = 0;
     float peakIn = 0, peakOut = 0, maxComp = 0, maxDeess = 0, maxNoise = 0, maxLimit = 0;

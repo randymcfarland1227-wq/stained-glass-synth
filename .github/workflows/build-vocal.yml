@@ -74,7 +74,7 @@ jobs:
           N=$(/usr/libexec/PlistBuddy -c "Print" comp.plist | grep -c "RootRelativeBundlePath")
           for i in $(seq 0 $((N-1))); do plutil -replace "$i.BundleIsRelocatable" -bool NO comp.plist; done
           pkgbuild --root "$ROOT" --component-plist comp.plist --identifier com.randymcfarland.vocalchain \
-                   --version 2.0.0 --install-location / "$OUT/Install Vocal Chain.pkg"
+                   --version 2.1.0 --install-location / "$OUT/Install Vocal Chain.pkg"
 
       - name: Zip
         run: |
