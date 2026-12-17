@@ -35,8 +35,9 @@ private:
     juce::Label description, helpLine, keyStatus;
     sg::ui::Section keySection { "Key", sg::ui::colours::amber, 2 };
     std::unique_ptr<sg::ui::Section> voiceSections[HarmoniesProcessor::kVoices];
-    sg::ui::Section feel { "Feel", sg::ui::colours::violet, 4 },
-                    mix  { "Mix", sg::ui::colours::ice, 2 };
+    sg::ui::Section feel  { "Feel", sg::ui::colours::violet, 4 },
+                    sound { "Sound", sg::ui::colours::teal, 5 },
+                    mix   { "Mix", sg::ui::colours::ice, 3 };
     NowSinging display;
     int seenPresetChanges = -1;
     float smLead = -100, smHarm = -100;

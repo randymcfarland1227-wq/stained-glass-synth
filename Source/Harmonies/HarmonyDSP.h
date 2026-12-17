@@ -23,6 +23,9 @@
 namespace hm
 {
 constexpr double kPi = 3.14159265358979323846;
+#ifndef SMOOTHBASE
+#define SMOOTHBASE 0.4
+#endif
 #ifndef HM_GRAIN_SHRINK
 #define HM_GRAIN_SHRINK 0.5
 #endif
@@ -135,7 +138,9 @@ namespace music
             { "2nd above", 1, 2, false }, { "3rd above", 2, 4, false }, { "4th above", 3, 5, false },
             { "5th above", 4, 7, false }, { "6th above", 5, 9, false }, { "7th above", 6, 11, false },
             { "Octave above", 7, 12, false }, { "9th above", 8, 14, false }, { "10th above", 9, 16, false },
-            { "11th above", 10, 17, false }, { "12th above", 11, 19, false } };
+            { "11th above", 10, 17, false }, { "12th above", 11, 19, false },
+            // added in 1.1 (kept at the end so songs saved with 1.0 open with the same intervals)
+            { "2nd below", -1, -2, false }, { "7th below", -6, -11, false }, { "10th below", -9, -16, false } };
         return list;
     }
 
@@ -241,6 +246,10 @@ struct EngineSettings
     float humanize = 0.3f;      // 0..1 timing and pitch spread between voices
     float consonants = 0.35f;   // how much of S, T, breaths go into the harmony voices
     float focus = 0.5f;         // 0..1 how hard the pitch reader ignores bleed and echo behind the voice
+    float glideMs = 60.0f;      // about how long a harmony takes to slide to its next note (a real singer never jumps)
+    float vibrato = 0.8f;       // 0..1 how much of the singer's vibrato and wobble each harmony copies
+    float smooth = 0.7f;        // 0..1 takes the machine-like buzz out of the shifted voice's top and eases each phrase in
+    float air = 0.5f;           // 0..1 the singer's own breathy top, unshifted, laid over the harmonies
     std::array<VoiceSettings, 4> voices {};
 };
 
@@ -278,7 +287,8 @@ public:
         fastCoef = (float) (1.0 - std::exp (-1.0 / (0.01 * sr)));
         // Latency: room for a two-cycle grain at the lowest comfortable sung pitch (about 80 Hz).
         latencySamples = (int) std::ceil (2.6 * sr / 80.0) + 32;
-        grainBuf.assign ((size_t) (sr / 15.0) + 16, 0.0f); grainWin.assign (grainBuf.size(), 0.0f);
+        grainBuf.assign ((size_t) (sr / 15.0) + 16, 0.0f); grainWin.assign (grainBuf.size(), 0.0f); grainAlt.assign (grainBuf.size(), 0.0f);
+        decHp.design (Biquad::HighPass, 3500.0, 0.707, sr);
 
         // the pitch reader ignores the bass and kick of any track bleed (a sung voice has little below 70 Hz)
         detHp.design (Biquad::HighPass, 70.0, 0.5412, sr);
@@ -294,14 +304,17 @@ public:
         mkHp.design (Biquad::HighPass, 60.0, 0.707, sr);
         mkLp1.design (Biquad::LowPass, 1000.0, 0.707, sr);
         mkLp2.design (Biquad::LowPass, 1000.0, 0.707, sr);
+        // the voice's breathy top (above about 5 kHz), for Air
+        airHp1.design (Biquad::HighPass, 5000.0, 0.5412, sr); airHp2.design (Biquad::HighPass, 5000.0, 1.3066, sr);
+        smoothFc = -1.0;
         reset();
     }
 
     void reset()
     {
-        raw.assign ((size_t) kRing, 0.0f); det.assign ((size_t) kRing, 0.0f); mk.assign ((size_t) kRing, 0.0f); src.assign ((size_t) kRing, 0.0f); vb.assign ((size_t) kRing, 0.0f);
+        raw.assign ((size_t) kRing, 0.0f); airBuf.assign ((size_t) kRing, 0.0f); det.assign ((size_t) kRing, 0.0f); mk.assign ((size_t) kRing, 0.0f); src.assign ((size_t) kRing, 0.0f); vb.assign ((size_t) kRing, 0.0f);
         w = 0; nextHop = hop + (int64_t) (win + tauMax) * decim;
-        detHp.reset(); detHp2.reset(); detLp1.reset(); detLp2.reset(); mkHp.reset(); mkLp1.reset(); mkLp2.reset(); hfHp.reset(); srcHp1.reset(); srcHp2.reset(); vbHp1.reset(); vbHp2.reset(); vbLp.reset();
+        detHp.reset(); detHp2.reset(); detLp1.reset(); detLp2.reset(); mkHp.reset(); mkLp1.reset(); mkLp2.reset(); airHp1.reset(); airHp2.reset(); hfHp.reset(); srcHp1.reset(); srcHp2.reset(); vbHp1.reset(); vbHp2.reset(); vbLp.reset();
         setSrcCutoff (60.0);
         rangeValid = false; voiceCentre = 60; centreLevel = 0; holdHops = 0; lastGoodPeriod = 0; lastGoodMidi = 0;
         echoHist.assign ((size_t) (1.3 * sr / hop) + 4, EchoSlot {}); echoPos = 0; echoLock = false; echoCleared = false; notePeak = 0; prevM = 0; noteFrames = 0;
@@ -321,6 +334,7 @@ public:
             vs.markCursor = 0;
             vs.lfoPhase1 = 0.37 * (v + 1); vs.lfoPhase2 = 0.71 * (v + 2);
             vs.lfoRate1 = (0.11 + 0.07 * v) / sr; vs.lfoRate2 = (0.23 + 0.05 * v) / sr;
+            vs.sinceVoiced = 1e9;
         }
         for (auto& h : keyHist) h = 0;
         keySeconds = 0;
@@ -328,7 +342,20 @@ public:
 
     int latency() const { return latencySamples; }
     double sampleRate() const { return sr; }
-    void setSettings (const EngineSettings& s) { settings = s; }
+    void setSettings (const EngineSettings& s)
+    {
+        settings = s;
+        // Smooth: a gentle low pass on each sung grain (never on S sounds and breaths), from about
+        // 16 kHz at 0% down to about 5 kHz at 100%, which takes off the buzzy, "pitched" edge
+        // (a voice shifted up gets a lower cut, since its shifted harmonics are what sound buzzy)
+        const double fc = 16000.0 * std::pow (SMOOTHBASE, (double) std::clamp (s.smooth, 0.0f, 1.0f));
+        if (std::abs (fc - smoothFc) > 1.0)
+        {
+            smoothFc = fc;
+            for (int b = 0; b < kSmoothBands; ++b)
+                smoothLps[(size_t) b].design (Biquad::LowPass, std::min (0.45 * sr, fc / std::sqrt (smoothRatio (b))), 0.6, sr);
+        }
+    }
     const EngineSettings& getSettings() const { return settings; }
 
     // Key finder: while listening, voiced notes are counted per pitch class.
@@ -354,6 +381,7 @@ public:
                 raw[(size_t) (w & kMask)] = x;
                 det[(size_t) (w & kMask)] = detLp2.process (detLp1.process (detHp2.process (detHp.process (x))));
                 mk[(size_t) (w & kMask)] = mkLp2.process (mkLp1.process (mkHp.process (x)));
+                airBuf[(size_t) (w & kMask)] = airHp2.process (airHp1.process (x));
                 // what the harmony grains are cut from: the voice with everything well below its own
                 // pitch taken out (bass and kick bleed would otherwise be chopped into a rumble)
                 src[(size_t) (w & kMask)] = srcHp2.process (srcHp1.process (x));
@@ -385,13 +413,24 @@ public:
                     // level match: each harmony follows the lead's loudness, whatever the vowel and interval
                     const float lead = raw[(size_t) ((nOut - latencySamples - (int64_t) vs.delay) & kMask)];
                     vs.envIn += (lead * lead - vs.envIn) * envCoef;
-                    vs.envOut += (a * a - vs.envOut) * envCoef;
+                    const float unswelled = a / std::max (vs.g.swell, 0.05f);
+                    vs.envOut += (unswelled * unswelled - vs.envOut) * envCoef;
                     if (vs.g.voiced && vs.envOut > 1e-9f && vs.envIn > 1e-9f)
                         vs.matchTarget = std::clamp (std::sqrt (vs.envIn / vs.envOut), 0.3f, 20.0f);
                     vs.match += (vs.matchTarget - vs.match) * matchCoef;
                     // the level match only lifts sung notes; S sounds and breaths keep their own level
                     vs.applied += ((vs.g.voiced ? vs.match : std::min (vs.match, 1.0f)) - vs.applied) * fastCoef;
-                    if (o) o[done + i] = active ? a * vs.applied : 0.0f;
+                    // Air: the singer's own breath above 5 kHz, a few ms later per voice so it doesn't just
+                    // add up with the lead's, laid over the harmony while it sings. Shifted breath turns into
+                    // a buzz at the new pitch; real breath keeps the stack sounding like people
+                    vs.airGate += ((vs.g.voiced ? 1.0f : 0.0f) * vs.g.swell - vs.airGate) * fastCoef;
+                    float airNow = 0.0f;
+                    if (settings.air > 0.0f && vs.airGate > 1e-4f)
+                    {
+                        const double ap = (double) nOut - latencySamples - vs.delay - (0.002 + 0.0015 * v) * sr;
+                        airNow = settings.air * vs.airGate * airBuf[(size_t) (((int64_t) ap) & kMask)];
+                    }
+                    if (o) o[done + i] = active ? a * vs.applied + airNow : 0.0f;
                     a = 0.0f;
                 }
             }
@@ -401,7 +440,7 @@ public:
 
 private:
     struct Mark { double pos = 0; float period = 0; bool voiced = false; };   // pos: fractional input sample
-    struct Grain { double s = 0, h = 1, spacing = 1, a = 0, phi = 1, P = 0, ratio = 1; float gain = 0; bool voiced = false; };
+    struct Grain { double s = 0, h = 1, spacing = 1, a = 0, phi = 1, P = 0, ratio = 1; float gain = 0, swell = 1; bool voiced = false; };
     struct VoiceState
     {
         std::vector<float> acc;
@@ -413,6 +452,9 @@ private:
         double lfoPhase1 = 0, lfoPhase2 = 0, lfoRate1 = 0, lfoRate2 = 0;
         int lastTarget = -1;
         float envOut = 0, envIn = 0, match = 1, matchTarget = 1, applied = 1;
+        double musical = 0, sinceVoiced = 1e9;   // smoothed harmony offset (semitones), time since last sung grain
+        float swell = 1, airGate = 0;
+        bool flip = false;
     };
 
     // ---- pitch tracking (fast YIN)
@@ -971,12 +1013,22 @@ private:
         double ratio = 1.0, phi = 1.0, P = unvoicedPeriod;
         // between notes only the singer's own S, T and breaths go into the harmonies, never bleed or echo
         float gain = settings.consonants * std::max (f.consonant, 1.0f - 2.0f * std::clamp (settings.focus, 0.0f, 1.0f));
+        const double dt = std::max (1.0, vs.g.spacing);
+        const bool newPhrase = vs.sinceVoiced > 0.06 * sr;
+        const bool freshNote = vs.sinceVoiced > 0.02 * sr;   // after any dropout the harmony lands right on the note
         if (f.voiced && active)
         {
             P = f.period;
             const int target = music::harmonyNote (f.note, vset.interval, settings.key, settings.scale);
             const double exact = (double) (target - f.note);
-            double shift = exact + settings.tune * ((double) f.note - f.centre);
+            // Glide: the harmony slides to its next note over a few tens of ms, like a singer, instead of
+            // jumping there between two grains. A new phrase starts right on its note.
+            const double musicalTarget = exact + settings.tune * ((double) f.note - f.centre);
+            if (freshNote || settings.glideMs < 1.0f) vs.musical = musicalTarget;
+            else vs.musical += (musicalTarget - vs.musical) * (1.0 - std::exp (-dt / (0.001 / 3.0 * settings.glideMs * sr)));   // there in about glideMs
+            // Vibrato: how much of the singer's vibrato and wobble the harmony copies (the rest is left out,
+            // so the stack doesn't move in perfect lockstep with the lead)
+            double shift = vs.musical + (1.0 - std::clamp ((double) settings.vibrato, 0.0, 1.0)) * ((double) f.centre - f.midi);
             const double driftCents = (hz * 9.0 + (isDouble ? 6.0 : 0.0))
                                       * (0.6 * std::sin (2 * kPi * vs.lfoPhase1) + 0.4 * std::sin (2 * kPi * vs.lfoPhase2));
             shift += driftCents / 100.0;
@@ -984,7 +1036,13 @@ private:
             phi = std::pow (2.0, (double) vset.formantSemis / 12.0);
             gain = 1.0f;
             vs.lastTarget = target;
+            // each phrase eases in over a few tens of ms (Smooth), rather than starting at full level
+            const double attack = (0.002 + 0.04 * std::clamp ((double) settings.smooth, 0.0, 1.0)) * sr;
+            if (newPhrase) vs.swell = 0.0f;
+            vs.swell += (1.0f - vs.swell) * (float) (1.0 - std::exp (-dt / attack));
+            vs.sinceVoiced = 0;
         }
+        else vs.sinceVoiced += dt;
         const double spacing = P / ratio;
         const Mark& m = nearestMark (vs, t);
         g.a = m.pos;
@@ -1000,6 +1058,8 @@ private:
         g.h = h; g.phi = phi; g.spacing = spacing; g.P = (m.voiced && m.period > 0) ? (double) m.period : P;
         g.gain = gain * (float) (spacing / h);   // keeps each cycle's level the same however the grains overlap
         g.voiced = f.voiced && active;
+        g.swell = g.voiced ? vs.swell : 1.0f;
+        g.gain *= g.swell;
         if (! active) g.gain = 0.0f;
         vs.g = g;
         vs.pending = true;
@@ -1050,13 +1110,23 @@ private:
         const bool far = g.ratio > 2.2;
         const float blend = g.voiced && ! far ? 0.6f * std::clamp (settings.focus, 0.0f, 1.0f) : 0.0f;
         const bool ahead = g.a + g.P + g.h * g.phi < g.s - 4.0;
+        // Smooth, part 1: in a shifted voice the same cycle of breath noise is laid down over and over,
+        // which is what turns the voice's breathy top into a machine-like buzz. Each grain takes its top
+        // (above about 3.5 kHz) from the cycle just before or just after, alternating, so neighbouring
+        // cycles carry different breath, as they do in a real voice. The sung harmonics are the same in
+        // every cycle, so they stay put; only the noise changes.
+        const float dec = g.voiced ? std::clamp (settings.smooth, 0.0f, 1.0f) : 0.0f;
+        int off = (vs.flip = ! vs.flip) ? 1 : -1;
+        if (off > 0 && ! ahead) off = -1;
         double sw = 0, swx = 0;
         for (int j = 0; j < len; ++j)
         {
             const double u = (double) (m0 + j) - g.s;
             const float wv = (float) (0.5 * (1.0 + std::cos (u * inv)));
             const double pos = g.a + u * g.phi;
-            float x = far ? readRaw (pos) : readSrc (pos);
+            const float x0 = far ? readRaw (pos) : readSrc (pos);
+            float x = x0;
+            if (dec > 0.0f) grainAlt[(size_t) j] = (far ? readRaw (pos + off * g.P) : readSrc (pos + off * g.P)) - x0;
             if (blend > 0.0f)
             {
                 const float xb = readSrc (pos - g.P), xf = ahead ? readSrc (pos + g.P) : xb;
@@ -1064,6 +1134,31 @@ private:
             }
             grainWin[(size_t) j] = wv; grainBuf[(size_t) j] = x;
             sw += wv; swx += (double) wv * x;
+        }
+        if (dec > 0.0f)
+        {
+            Biquad hp = decHp;
+            swx = 0;
+            for (int j = 0; j < len; ++j)
+            {
+                grainBuf[(size_t) j] += dec * hp.process (grainAlt[(size_t) j]);
+                swx += (double) grainWin[(size_t) j] * grainBuf[(size_t) j];
+            }
+        }
+        // Smooth, part 2: low pass the sung grain itself (its edges are already near zero under the window)
+        if (g.voiced && settings.smooth > 0.01f)
+        {
+            const double rb = std::clamp (std::log2 (std::max (1.0, g.ratio)) * (kSmoothBands - 1) / 2.0, 0.0, (double) (kSmoothBands - 1));
+            Biquad lp = smoothLps[(size_t) std::lround (rb)];
+            // start the filter as if it had been running on the grain's first sample (no start-up click)
+            const float x0 = grainBuf[0];
+            lp.z1 = x0 * (1.0f - lp.b0); lp.z2 = x0 * (lp.b2 - lp.a2);
+            swx = 0;
+            for (int j = 0; j < len; ++j)
+            {
+                grainBuf[(size_t) j] = lp.process (grainBuf[(size_t) j]);
+                swx += (double) grainWin[(size_t) j] * grainBuf[(size_t) j];
+            }
         }
         const float mean = sw > 1e-9 ? (float) (swx / sw) : 0.0f;
         for (int j = 0; j < len; ++j)
@@ -1076,8 +1171,12 @@ private:
     FFT fft;
     std::vector<float> fre, fim, seg, dprime, specRe, specIm;
     std::vector<double> cum;
-    std::vector<float> raw, det, mk, src, vb, grainBuf, grainWin;
+    std::vector<float> raw, airBuf, det, mk, src, vb, grainBuf, grainWin, grainAlt;
     int64_t w = 0, nextHop = 0;
+    static constexpr int kSmoothBands = 9;   // shift ratios 1 to 4 in quarter octaves
+    static double smoothRatio (int b) { return std::pow (2.0, 2.0 * b / (kSmoothBands - 1)); }
+    std::array<Biquad, kSmoothBands> smoothLps; double smoothFc = -1.0;
+    Biquad airHp1, airHp2, decHp;
     Biquad detHp, detHp2, detLp1, detLp2, mkHp, mkLp1, mkLp2, hfHp, srcHp1, srcHp2, vbHp1, vbHp2, vbLp;
     double srcFc = 60.0, eFull = 0, eHf = 0;
     float envMaxFull = 0;

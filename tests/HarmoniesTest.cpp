@@ -490,6 +490,331 @@ void bleedSection (const juce::File& outDir)
 }
 }
 
+// ---------------------------------------------------------------- a breathier, more lifelike singer
+// For the Sound checks and the demos: breath noise that pulses with each vocal cycle (as in a real
+// voice, where it is the noisy top that pitch shifting turns into a buzz), a little cycle-to-cycle
+// jitter, a brighter top end, and notes that slide into each other (legato). -1 in the melody is a rest.
+Vocal singReal (bool female, double sr, const std::vector<std::pair<int, double>>& melody, unsigned seed, double breath = 0.5)
+{
+    std::mt19937 rng (seed);
+    std::normal_distribution<double> gauss (0.0, 1.0);
+    const double femaleF[5][5] = { { 850, 1220, 2810, 3800, 4950 }, { 600, 2200, 2900, 3900, 4950 }, { 330, 2700, 3200, 4100, 5000 },
+                                   { 550, 920, 2700, 3700, 4950 }, { 400, 1000, 2700, 3700, 4950 } };
+    const double maleF[5][5]   = { { 730, 1090, 2440, 3400, 4500 }, { 530, 1840, 2480, 3500, 4500 }, { 270, 2290, 3010, 3500, 4500 },
+                                   { 570, 840, 2410, 3400, 4500 }, { 350, 900, 2300, 3300, 4500 } };
+    const double bws[5] = { 80, 100, 140, 200, 300 }, gains[5] = { 1.0, 0.6, 0.4, 0.3, 0.25 };
+    const double pi = juce::MathConstants<double>::pi;
+    Vocal v; v.sr = sr;
+    Resonator res[5], br[5], air;
+    double F[5]; for (int i = 0; i < 5; ++i) F[i] = (female ? femaleF : maleF)[0][i];
+    air.set (7500, 5000, sr, 1.0);
+    double phase = 0, prevG = 0, wander = 0, curMidi = -1, env = 0, t = 0;
+    const int block = 32;
+    for (size_t k = 0; k < melody.size(); ++k)
+    {
+        const int midi = melody[k].first; const double dur = melody[k].second;
+        const int n = (int) (dur * sr);
+        const bool rest = midi < 0;
+        const bool phraseStart = ! rest && (k == 0 || melody[k - 1].first < 0);
+        const bool phraseEnd = ! rest && (k + 1 == melody.size() || melody[k + 1].first < 0);
+        if (phraseStart) curMidi = midi - (k % 2 == 0 ? 0.5 : 0.0);   // some phrases scoop in
+        const auto& Ft = (female ? femaleF : maleF)[k % 5];
+        const size_t start = v.x.size();
+        for (int i = 0; i < n; ++i, t += 1.0 / sr)
+        {
+            const double tn = i / sr;
+            if (! rest)
+            {
+                curMidi += (midi - curMidi) * (1.0 - std::exp (-1.0 / (0.025 * sr)));   // slide into the note
+                if (i % block == 0)
+                    for (int r = 0; r < 5; ++r)
+                    {
+                        F[r] += (Ft[r] - F[r]) * (1.0 - std::exp (-block / (0.03 * sr)));
+                        res[r].set (F[r], bws[r], sr, gains[r]); br[r].set (F[r], bws[r], sr, gains[r]);
+                    }
+            }
+            wander += gauss (rng) * 0.01;
+            wander *= 0.9995;
+            const double vib = juce::jlimit (0.0, 1.0, (tn - 0.3) / 0.25) * 30.0 * std::sin (2 * pi * 5.3 * t);
+            const double f0 = 440.0 * std::pow (2.0, (curMidi - 69 + (wander + vib) / 100.0) / 12.0);
+            const double prev = phase;
+            phase = std::fmod (phase + f0 / sr * (1.0 + 0.004 * gauss (rng)), 1.0);   // small jitter
+            (void) prev;
+            const double oq = 0.62;
+            const double g = phase < oq * 0.66 ? 0.5 * (1 - std::cos (pi * phase / (oq * 0.66)))
+                           : phase < oq ? std::cos (pi * (phase - oq * 0.66) / (oq * 0.68)) : 0.0;
+            const double src = (g - prevG) * (sr / f0) * 0.05;
+            prevG = g;
+            // breath: louder while the vocal folds are open, as in a real voice
+            const double nz = gauss (rng) * breath * 0.05 * (0.35 + 0.65 * g);
+            double y = 0;
+            for (int r = 0; r < 5; ++r) y += res[r].process (src) + br[r].process (nz);
+            y += air.process (nz) * 0.8;
+            // envelope: phrases swell in and fade out; rests are silent
+            double target = rest ? 0.0 : 1.0;
+            if (phraseEnd && dur - tn < 0.08) target = 0.0;
+            env += (target - env) * (1.0 - std::exp (-1.0 / ((target > env ? 0.035 : 0.03) * sr)));
+            v.x.push_back ((float) (y * env));
+        }
+        if (! rest) v.notes.push_back ({ midi, (double) start / sr, (double) (start + (size_t) n) / sr });
+    }
+    v.x.insert (v.x.end(), (size_t) (0.5 * sr), 0.0f);
+    v.x.insert (v.x.begin(), (size_t) (0.3 * sr), 0.0f);
+    for (auto& nt : v.notes) { nt.start += 0.3; nt.end += 0.3; }
+    float peak = 0; for (float s : v.x) peak = std::max (peak, std::abs (s));
+    for (float& s : v.x) s *= 0.5f / peak;
+    return v;
+}
+
+// How "buzzy" the top end (5 to 12 kHz) is: how closely it repeats from one cycle to the next at the
+// given note, 0 = like noise, 1 = a perfect repeat. Median over the steady middles of the notes.
+float topRepeat (const std::vector<float>& y, double sr, const std::vector<SungNote>& notes, int latency, int semis)
+{
+    std::vector<float> h (y.size());
+    hm::Biquad a1, a2, b1, b2;
+    a1.design (hm::Biquad::HighPass, 5000, 0.5412, sr); a2.design (hm::Biquad::HighPass, 5000, 1.3066, sr);
+    b1.design (hm::Biquad::LowPass, 12000, 0.5412, sr); b2.design (hm::Biquad::LowPass, 12000, 1.3066, sr);
+    for (size_t i = 0; i < y.size(); ++i) h[i] = b2.process (b1.process (a2.process (a1.process (y[i]))));
+    std::vector<float> got;
+    const int W = (int) (0.03 * sr);
+    for (const auto& nt : notes)
+    {
+        const double hzN = 440.0 * std::pow (2.0, (nt.midi + semis - 69) / 12.0);
+        for (double t = nt.start + 0.15; t + 0.05 < nt.end - 0.1; t += 0.03)
+        {
+            const int i0 = (int) (t * sr) + latency;
+            const int P = (int) std::lround (sr / hzN);
+            double best = 0;
+            for (int L = (int) (P * 0.95); L <= (int) (P * 1.05) + 1; ++L)
+            {
+                if (i0 + W + L >= (int) h.size()) break;
+                double xy = 0, xx = 0, yy = 0;
+                for (int i = 0; i < W; ++i) { const double p = h[(size_t) (i0 + i)], q = h[(size_t) (i0 + i + L)]; xy += p * q; xx += p * p; yy += q * q; }
+                if (xx > 1e-12 && yy > 1e-12) best = std::max (best, xy / std::sqrt (xx * yy));
+            }
+            got.push_back ((float) best);
+        }
+    }
+    if (got.empty()) return 0;
+    std::nth_element (got.begin(), got.begin() + (long) got.size() / 2, got.end());
+    return got[got.size() / 2];
+}
+
+// Pitch every 5 ms over [a, b) seconds of output (0 where unclear).
+std::vector<float> pitchTrack (const std::vector<float>& y, double sr, double a, double b, int latency)
+{
+    std::vector<float> tr;
+    const int n = (int) (0.045 * sr);
+    for (double t = a; t < b; t += 0.005)
+    {
+        const int i0 = (int) (t * sr) + latency;
+        tr.push_back (i0 + n < (int) y.size() ? measurePitch (y.data() + i0, n, sr) : 0.0f);
+    }
+    return tr;
+}
+
+// The settings 1.0 sounded like: no Smooth, Air or Glide, and the harmony copies all of the vibrato.
+void rawSound (HarmoniesProcessor& p)
+{
+    setParam (p, "smooth", 0.0f); setParam (p, "air", 0.0f); setParam (p, "glide", 0.0f); setParam (p, "vibrato", 1.0f);
+}
+
+const std::vector<std::pair<int, double>> realFemale = { { 72, .45 }, { 74, .35 }, { 76, .55 }, { 77, .35 }, { 76, .4 }, { 74, .9 }, { -1, .35 },
+                                                          { 69, .35 }, { 72, .35 }, { 74, .45 }, { 76, .35 }, { 79, .5 }, { 77, .35 }, { 76, 1.1 }, { -1, .3 },
+                                                          { 72, .4 }, { 71, .4 }, { 69, .4 }, { 67, .5 }, { 72, 1.3 } };
+const std::vector<std::pair<int, double>> realMale = { { 55, .45 }, { 57, .35 }, { 59, .55 }, { 60, .35 }, { 59, .4 }, { 57, .9 }, { -1, .35 },
+                                                        { 52, .35 }, { 55, .35 }, { 57, .45 }, { 59, .35 }, { 62, .5 }, { 60, .35 }, { 59, 1.1 }, { -1, .3 },
+                                                        { 55, .4 }, { 53, .4 }, { 52, .4 }, { 50, .5 }, { 55, 1.3 } };
+
+// Share of energy above 5 kHz during the notes, in dB.
+float topShare (const std::vector<float>& y, double sr, const std::vector<SungNote>& notes, int latency)
+{
+    hm::Biquad a1, a2; a1.design (hm::Biquad::HighPass, 5000, 0.5412, sr); a2.design (hm::Biquad::HighPass, 5000, 1.3066, sr);
+    std::vector<float> h (y.size()); for (size_t i = 0; i < y.size(); ++i) h[i] = a2.process (a1.process (y[i]));
+    double eh = 0, et = 0;
+    for (const auto& nt : notes)
+        for (int i = (int) ((nt.start + 0.1) * sr) + latency; i < (int) ((nt.end - 0.1) * sr) + latency && i < (int) y.size(); ++i)
+        { eh += (double) h[(size_t) i] * h[(size_t) i]; et += (double) y[(size_t) i] * y[(size_t) i]; }
+    return (float) (10.0 * std::log10 (eh / std::max (1e-12, et)));
+}
+
+void soundSection (const juce::File& outDir)
+{
+    if (std::getenv ("HM_SWEEP"))
+    {
+        const auto v = singReal (true, 48000.0, realFemale, 71u);
+        std::cout << "lead top share " << topShare (v.x, 48000.0, v.notes, 0) << " repeat " << topRepeat (v.x, 48000.0, v.notes, 0, 0) << "\n";
+        for (int iv : { intervalIndex ("3rd above"), intervalIndex ("5th above"), intervalIndex ("Octave above"), intervalIndex ("3rd below") })
+            for (float sm : { 0.0f, 0.5f, 0.75f })
+                for (float ai : { 0.0f, 0.5f, 0.7f })
+                {
+                    HarmoniesProcessor p; setParam (p, "key", 0.0f); setParam (p, "scale", (float) hm::music::Major);
+                    onlyVoice1 (p, iv); setParam (p, "smooth", sm); setParam (p, "air", ai);
+                    const auto y = render (p, v.x, 48000.0);
+                    std::vector<float> got;
+                    for (const auto& nt : v.notes)
+                        got.push_back (topRepeat (y, 48000.0, { nt }, p.getLatencySamples(), hm::music::harmonyNote (nt.midi, iv, 0, hm::music::Major) - nt.midi));
+                    std::nth_element (got.begin(), got.begin() + (long) got.size() / 2, got.end());
+                    std::cout << hm::music::intervals()[(size_t) iv].name << " smooth " << sm << " air " << ai << ": repeat " << juce::String (got[got.size() / 2], 2)
+                              << " top share " << juce::String (topShare (y, 48000.0, v.notes, p.getLatencySamples()), 1) << "\n";
+                }
+        return;
+    }
+    std::cout << "Sound (smoother, more human harmonies)\n";
+    const double sr = 48000.0;
+    const auto v = singReal (true, sr, realFemale, 71u);
+    const int third = intervalIndex ("3rd above");
+
+    // 1. buzz: the shifted top end repeats like a machine; Smooth and Air bring it back toward the voice
+    {
+        const float lead = topRepeat (v.x, sr, v.notes, 0, 0);
+        float raw = 0, nowDefault = 0;
+        int rawRight = 0, newRight = 0, measured = 0;
+        for (int mode = 0; mode < 2; ++mode)
+        {
+            HarmoniesProcessor p; setParam (p, "key", 0.0f); setParam (p, "scale", (float) hm::music::Major);
+            onlyVoice1 (p, third);
+            if (mode == 0) rawSound (p);
+            const auto y = render (p, v.x, sr);
+            const float r = topRepeat (y, sr, v.notes, p.getLatencySamples(), 0);
+            // (the harmony's own pitch: measured at the harmony note, so search at the harmony period)
+            float rh = 0;
+            {
+                std::vector<float> got;
+                for (const auto& nt : v.notes)
+                {
+                    const int target = hm::music::harmonyNote (nt.midi, third, 0, hm::music::Major);
+                    const float m = notePitch (y, sr, nt, p.getLatencySamples());
+                    if (m > 0 && std::abs (m - (float) target) < 0.4f) (mode == 0 ? rawRight : newRight)++;
+                    if (m > 0 && mode == 1) ++measured;
+                    got.push_back (topRepeat (y, sr, { nt }, p.getLatencySamples(), target - nt.midi));
+                }
+                std::nth_element (got.begin(), got.begin() + (long) got.size() / 2, got.end());
+                rh = got[got.size() / 2];
+            }
+            (void) r;
+            (mode == 0 ? raw : nowDefault) = rh;
+        }
+        std::cout << "  top-end repeat (buzz), 0 = breathy, 1 = machine: lead " << juce::String (lead, 2)
+                  << ", harmony before " << juce::String (raw, 2) << ", now " << juce::String (nowDefault, 2) << "\n";
+        std::cout << "  3rd above on a breathy legato line: notes right before " << rawRight << ", now " << newRight << " of " << measured
+                  << " long enough to measure\n";
+        check (nowDefault < 0.6f * raw && nowDefault < lead + 0.15f, "Smooth and Air take the machine-like buzz out of the harmony's top end");
+        check (newRight == measured && newRight >= rawRight && measured >= (int) v.notes.size() - 6, "harmony notes stay right with the new sound");
+    }
+
+    // 2. glide: the harmony slides to its next note instead of jumping between two grains
+    {
+        float jumpRaw = 0, jumpNew = 0, timeRaw = 0, timeNew = 0;
+        for (int mode = 0; mode < 2; ++mode)
+        {
+            HarmoniesProcessor p; setParam (p, "key", 0.0f); setParam (p, "scale", (float) hm::music::Major);
+            onlyVoice1 (p, third);
+            if (mode == 0) rawSound (p); else setParam (p, "vibrato", 1.0f);   // same vibrato, so only the glide differs
+            const auto y = render (p, v.x, sr);
+            float worst = 0; double tsum = 0; int tc = 0;
+            for (size_t k = 1; k < v.notes.size(); ++k)
+            {
+                if (v.notes[k].start - v.notes[k - 1].end > 0.01) continue;   // legato steps only
+                const auto tr = pitchTrack (y, sr, v.notes[k].start - 0.06, v.notes[k].start + 0.25, p.getLatencySamples());
+                for (size_t i = 1; i < tr.size(); ++i)
+                    if (tr[i] > 0 && tr[i - 1] > 0) worst = std::max (worst, std::abs (tr[i] - tr[i - 1]));
+                // how long the harmony takes to get from 10% to 90% of the way to its new note
+                const float from = (float) hm::music::harmonyNote (v.notes[k - 1].midi, third, 0, hm::music::Major);
+                const float to = (float) hm::music::harmonyNote (v.notes[k].midi, third, 0, hm::music::Major);
+                int i10 = -1, i90 = -1;
+                for (size_t i = 0; i < tr.size(); ++i)
+                {
+                    if (tr[i] <= 0) continue;
+                    const float f = (tr[i] - from) / (to - from);
+                    if (i10 < 0 && f >= 0.1f) i10 = (int) i;
+                    if (i90 < 0 && f >= 0.9f) { i90 = (int) i; break; }
+                }
+                if (i10 >= 0 && i90 > i10) { tsum += (i90 - i10) * 5.0; ++tc; }
+            }
+            (mode == 0 ? jumpRaw : jumpNew) = worst;
+            (mode == 0 ? timeRaw : timeNew) = (float) (tsum / std::max (1, tc));
+        }
+        std::cout << "  moving to the next note (10 to 90% of the way): before " << juce::String (timeRaw, 0) << " ms, now "
+                  << juce::String (timeNew, 0) << " ms; biggest 5 ms step before " << juce::String (jumpRaw, 2) << ", now " << juce::String (jumpNew, 2) << " semitones\n";
+        check (timeNew > timeRaw + 12.0f && timeNew < 150.0f, "Glide slides to the next note, and still gets there");
+    }
+
+    // 3. vibrato: lower copies less of the singer's vibrato
+    {
+        float depth[2] {};
+        for (int mode = 0; mode < 2; ++mode)
+        {
+            HarmoniesProcessor p; setParam (p, "key", 0.0f); setParam (p, "scale", (float) hm::music::Major);
+            onlyVoice1 (p, third);
+            setParam (p, "vibrato", mode == 0 ? 1.0f : 0.3f);
+            const auto y = render (p, v.x, sr);
+            std::vector<float> dev;
+            for (const auto& nt : v.notes)
+            {
+                if (nt.end - nt.start < 0.85) continue;
+                const auto tr = pitchTrack (y, sr, nt.start + 0.45, nt.end - 0.12, p.getLatencySamples());
+                double sum = 0; int c = 0; for (float m : tr) if (m > 0) { sum += m; ++c; }
+                if (c < 10) continue;
+                const double mean = sum / c;
+                for (float m : tr) if (m > 0) dev.push_back ((float) std::abs (m - mean));
+            }
+            double s = 0; for (float d : dev) s += d;
+            depth[mode] = dev.empty() ? 0.0f : (float) (s / (double) dev.size());
+        }
+        std::cout << "  vibrato depth in the harmony: copying all " << juce::String (depth[0] * 100, 0) << " cents, at 30% "
+                  << juce::String (depth[1] * 100, 0) << " cents\n";
+        check (depth[1] < 0.55f * depth[0], "Vibrato control steadies the harmony");
+    }
+
+    // 4. phrases ease in rather than starting at full level
+    {
+        float jump[2] {};
+        for (int mode = 0; mode < 2; ++mode)
+        {
+            HarmoniesProcessor p; setParam (p, "key", 0.0f); setParam (p, "scale", (float) hm::music::Major);
+            onlyVoice1 (p, third);
+            if (mode == 0) rawSound (p);
+            const auto y = render (p, v.x, sr);
+            const int lat = p.getLatencySamples();
+            double sum = 0; int c = 0;
+            for (size_t k = 0; k < v.notes.size(); ++k)
+            {
+                if (k > 0 && v.notes[k].start - v.notes[k - 1].end < 0.01) continue;   // phrase starts only
+                const int i0 = (int) (v.notes[k].start * sr) + lat;
+                sum += rmsDb (y, i0, i0 + (int) (0.03 * sr)) - rmsDb (y, i0 + (int) (0.12 * sr), i0 + (int) (0.2 * sr)); ++c;
+            }
+            jump[mode] = (float) (sum / std::max (1, c));
+        }
+        std::cout << "  first 30 ms of each phrase vs the note: before " << juce::String (jump[0], 1) << " dB, now " << juce::String (jump[1], 1) << " dB\n";
+        check (jump[1] < jump[0] - 1.0f, "phrases ease in");
+    }
+
+    // 5. demos: before (1.0 sound) and now, on a breathier legato line, high and low voice
+    if (outDir != juce::File())
+    {
+        const auto m = singReal (false, sr, realMale, 72u);
+        writeWav (outDir.getChildFile ("Higher voice - no harmony.wav"), v.x, v.x, sr);
+        writeWav (outDir.getChildFile ("Lower voice - no harmony.wav"), m.x, m.x, sr);
+        auto demo = [&] (const Vocal& voc, const juce::String& who, const juce::String& preset, bool before)
+        {
+            HarmoniesProcessor p; setParam (p, "key", 0.0f); setParam (p, "scale", (float) hm::music::Major);
+            for (int i = 0; i < p.getNumPrograms(); ++i) if (p.getProgramName (i) == preset) p.setCurrentProgram (i);
+            if (before) rawSound (p);
+            std::vector<float> r; const auto l = render (p, voc.x, sr, true, &r);
+            writeWav (outDir.getChildFile (who + " - " + preset + (before ? " - before" : " - now") + ".wav"), l, r, sr);
+        };
+        for (const char* pr : { "3rd Above", "3rd and 5th (triad)", "Big Pop Stack", "Octaves Up and Down" })
+            for (bool before : { true, false }) demo (v, "Higher voice", pr, before);
+        for (const char* pr : { "3rd Above and Below", "Deep Octave Below" })
+            for (bool before : { true, false }) demo (m, "Lower voice", pr, before);
+        for (const char* pr : { "Smooth R&B Stack", "Gospel Stack", "Soft Falsetto Octave", "Second Singer 3rd", "Ghost Doubles" })
+            demo (v, "Higher voice", pr, false);
+        demo (m, "Lower voice", "Low Warm 3rds", false);
+        demo (m, "Lower voice", "Gospel Stack", false);
+    }
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
@@ -504,6 +829,12 @@ int main (int argc, char** argv)
         const auto y = render (p, x, rd->sampleRate);
         writeWav (juce::File (argv[3]), x, y, rd->sampleRate);
         return 0;
+    }
+    if (argc > 1 && juce::String (argv[1]) == "--sound")   // just the sound checks (and demos): HarmoniesTest --sound [folder]
+    {
+        soundSection (argc > 2 ? juce::File (argv[2]) : juce::File());
+        std::cout << (failures == 0 ? "ALL PASSED\n" : juce::String (failures) + " FAILURES\n");
+        return failures == 0 ? 0 : 1;
     }
     if (argc > 1 && juce::String (argv[1]) == "--bleed")   // just the bleed and echo checks: HarmoniesTest --bleed [folder]
     {
@@ -741,6 +1072,9 @@ int main (int argc, char** argv)
 
     // ------------------------------------------------ 10. bleed and echo
     bleedSection (outDir);
+
+    // ------------------------------------------------ 11. smoother, more human sound
+    soundSection (outDir);
 
     // ------------------------------------------------ 9. editor opens
     if (juce::Desktop::getInstance().getDisplays().getPrimaryDisplay() != nullptr)

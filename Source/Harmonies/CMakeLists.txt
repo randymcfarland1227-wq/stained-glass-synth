@@ -1,7 +1,7 @@
 # Harmonies has its own build so it can be built and released without touching the other plugins.
 #   cmake -S Source/Harmonies -B build-harmonies -DCMAKE_BUILD_TYPE=Release
 cmake_minimum_required(VERSION 3.22)
-project(Harmonies VERSION 1.0.0)
+project(Harmonies VERSION 1.1.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -54,7 +54,7 @@ juce_add_plugin(Harmonies
     PRODUCT_NAME "Harmonies"
     PLUGIN_NAME "Harmonies"
     DESCRIPTION "Harmonies by Randy McFarland"
-    VERSION 1.0.0)
+    VERSION 1.1.0)
 
 target_include_directories(Harmonies PRIVATE ${REPO_ROOT}/Source)
 target_compile_definitions(Harmonies PUBLIC ${HM_DEFS})

@@ -92,13 +92,21 @@ HarmoniesEditor::HarmoniesEditor (HarmoniesProcessor& p)
     feel.add (st, "tune", "Tune", "How exactly the harmony lands on its note. 100% is perfectly in tune (tight, polished). Lower follows your own pitch more (looser, more human). Your vibrato stays either way.");
     feel.add (st, "humanize", "Humanize", "Makes the voices sound like separate takes: each one a little late and drifting slightly. 0% is machine-tight.");
     feel.add (st, "consonants", "Breaths and S", "How much of your breaths and S, T, K sounds go into the harmonies. Lower keeps the stack smooth.");
-    feel.add (st, "low_cut", "Low cut", "Thins the low end of the harmonies only, so they sit behind the lead.");
     feel.add (st, "focus", "Ignore background", "For vocals with the track or an echo bleeding in behind them. Higher listens only to your clear singing, so the harmonies stop following the background (less rumble and warble), and goes quiet between phrases. Lower follows soft and breathy singing more. 50% suits most takes.");
     addAndMakeVisible (feel);
+
+    sound.hover = hover;
+    sound.add (st, "smooth", "Smooth", "Softens the buzzy, obviously pitched edge of the harmonies and eases each phrase in. Higher is smoother and more human, 0% is the raw shifted sound.");
+    sound.add (st, "air", "Air", "Lays your own breathy top over the harmonies, unshifted, so they sound like people breathing and singing, not a pitched copy. Higher is airier.");
+    sound.add (st, "glide", "Glide", "How the harmonies move to their next note. Longer slides there like a real singer; Jump changes note instantly for a hard, robotic sound.");
+    sound.add (st, "vibrato", "Vibrato", "How much of your vibrato and pitch wobble the harmonies copy. Lower lets them sit steadier, like separate singers, instead of moving exactly with you.");
+    sound.add (st, "low_cut", "Low cut", "Thins the low end of the harmonies only, so they sit behind the lead.");
+    addAndMakeVisible (sound);
 
     mix.hover = hover;
     mix.add (st, "lead", "Lead", "Your original vocal. Turn it all the way down (Off) to hear only the harmonies, for example on a separate track.");
     mix.add (st, "harmonies", "Harmonies", "All the harmony voices together.");
+    mix.add (st, "width", "Width", "How far the voices spread left and right. 0% puts every voice in the middle, 100% uses each voice's own Pan.");
     addAndMakeVisible (mix);
 
     // presets, grouped by type
@@ -238,11 +246,15 @@ void HarmoniesEditor::resized()
     display.setBounds (top);
     b.removeFromTop (10);
 
+    // Feel (4 knobs) | Sound (5) | Mix (3), each knob the same width
     auto bottom = b.removeFromBottom (110);
     b.removeFromBottom (10);
-    mix.setBounds (bottom.removeFromRight (260));
-    bottom.removeFromRight (10);
-    feel.setBounds (bottom);
+    const int slot = (bottom.getWidth() - 20) / 12;
+    feel.setBounds (bottom.removeFromLeft (slot * 4));
+    bottom.removeFromLeft (10);
+    sound.setBounds (bottom.removeFromLeft (slot * 5));
+    bottom.removeFromLeft (10);
+    mix.setBounds (bottom);
 
     const int gap = 10;
     const int w = (b.getWidth() - gap * (HarmoniesProcessor::kVoices - 1)) / HarmoniesProcessor::kVoices;

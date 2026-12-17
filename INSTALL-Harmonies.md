@@ -26,7 +26,9 @@ sudo xattr -dr com.apple.quarantine /Library/Audio/Plug-Ins/VST3/"Harmonies.vst3
 2. Pick a preset, or choose an **Interval** for each voice: 3rd, 5th, 9th, octave and more, above or below. Leave a voice on **Off** to mute it.
 3. **Level** and **Pan** set each voice's volume and place in the stereo field. **Tone** makes a voice lighter or deeper without changing its note.
 4. **Tune** pulls the harmonies onto the exact note. **Humanize** adds a little looseness so stacked voices sound like separate takes. **Breaths and S** sets how much breath and S sound goes into the harmonies. **Low cut** keeps the harmonies from getting muddy. **Ignore background** is for vocals with the track or an echo bleeding in: higher makes the harmonies follow only your clear singing (no rumble or warble from the background) and stay quiet between phrases, lower follows soft, breathy singing more. 50% suits most takes.
-5. **Lead** and **Harmonies** in Mix set the balance. Turn **Lead** all the way down to hear only the harmonies, for example on a separate return track.
+5. **Sound** shapes how human the harmonies sound. **Smooth** takes the buzzy, machine-like edge off the shifted voices and eases each phrase in. **Air** lays your own breathy top over the harmonies so they sound sung, not processed. **Glide** is how long a harmony takes to slide to its next note (turn it to Jump for the hard, robotic step). **Vibrato** is how much of your vibrato the harmonies copy; less makes stacked voices sound like separate singers. **Width** spreads the voices out or pulls them in. Turn Smooth, Air and Glide down and Vibrato up if you want the obviously pitched sound back.
+6. New presets in the **Smooth** group are a good place to start for natural stacks.
+7. **Lead** and **Harmonies** in Mix set the balance. Turn **Lead** all the way down to hear only the harmonies, for example on a separate return track.
 
 ## Good to know
 

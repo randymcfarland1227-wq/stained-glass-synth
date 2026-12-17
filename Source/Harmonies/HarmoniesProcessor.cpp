@@ -7,6 +7,7 @@ juce::String pct (float v, int) { return juce::String (juce::roundToInt (v * 100
 juce::String db1 (float v, int) { return (v > 0 ? "+" : "") + juce::String (v, 1) + " dB"; }
 juce::String leadDb (float v, int) { return v <= -59.5f ? juce::String ("Off") : db1 (v, 0); }
 juce::String hz (float v, int)  { return juce::String (juce::roundToInt (v)) + " Hz"; }
+juce::String ms (float v, int)  { return v < 0.5f ? juce::String ("Jump") : juce::String (juce::roundToInt (v)) + " ms"; }
 juce::String panText (float v, int)
 {
     const int p = juce::roundToInt (v * 100.0f);
@@ -29,7 +30,9 @@ juce::String HarmoniesProcessor::noteName (int midi)
 
 // Intervals by list position: 0 Off, 1 Octave below, 2 6th below, 3 5th below, 4 4th below, 5 3rd below,
 // 6 Double, 7 2nd above, 8 3rd above, 9 4th above, 10 5th above, 11 6th above, 12 7th above,
-// 13 Octave above, 14 9th above, 15 10th above, 16 11th above, 17 12th above.
+// 13 Octave above, 14 9th above, 15 10th above, 16 11th above, 17 12th above,
+// 18 2nd below, 19 7th below, 20 10th below.
+// The last four numbers of a preset are Glide (ms), Vibrato, Smooth and Air; presets without them get 60, .8, .7, .5.
 // Levels are relative to the lead: every harmony voice is automatically matched to the lead's loudness first.
 const std::vector<HarmonyPreset>& HarmoniesProcessor::presets()
 {
@@ -50,7 +53,7 @@ const std::vector<HarmonyPreset>& HarmoniesProcessor::presets()
         { "Big Pop Stack", "Styles", "Stacked, polished pop harmonies in the style of Ariana Grande: 3rd, 5th, octave up and a double, spread wide.",
           { { 8, -4, -.5f, .3f }, { 10, -6, .5f, 0 }, { 13, -9, -.2f, 1.0f }, { 6, -6, .3f, 0 } }, .80f, .45f, .25f, 150 },
         { "Tight Robot Chord", "Styles", "Locked, perfectly in-tune chord with no human drift, inspired by Daft Punk's Instant Crush.",
-          { { 8, -3, -.3f, 0 }, { 10, -4, .3f, 0 }, { 1, -6, 0, 0 }, { 0, -6, 0, 0 } }, 1.0f, 0.0f, 0.0f, 80 },
+          { { 8, -3, -.3f, 0 }, { 10, -4, .3f, 0 }, { 1, -6, 0, 0 }, { 0, -6, 0, 0 } }, 1.0f, 0.0f, 0.0f, 80, 0.0f, 1.0f, 0.0f, 0.0f },
         { "Choir Wash", "Styles", "A soft, wide choir behind the lead, like Odesza's big vocal washes. Add reverb after it.",
           { { 8, -6, -.6f, 0 }, { 10, -7, .6f, 0 }, { 1, -8, -.2f, -1.0f }, { 13, -10, .2f, 1.0f } }, .60f, .70f, .20f, 180 },
         { "Octaves Up and Down", "Styles", "Octave above and below with shifted tone, for a Flume-style future bass vocal.",
@@ -59,6 +62,19 @@ const std::vector<HarmonyPreset>& HarmoniesProcessor::presets()
           { { 13, -8, -.25f, 2.0f }, { 6, -5, .25f, 0 }, { 0, -6, 0, 0 }, { 0, -6, 0, 0 } }, .60f, .50f, .40f, 200 },
         { "Deep Octave Below", "Styles", "One deep octave under the lead for weight, like a pitched-down vocal chop.",
           { { 1, -4, 0, -1.5f }, { 0, -6, 0, 0 }, { 0, -6, 0, 0 }, { 0, -6, 0, 0 } }, .80f, .15f, .30f, 60 },
+
+        { "Smooth R&B Stack", "Smooth", "Soft 3rd and 5th above that slide between notes like real backing singers, with a little air on top.",
+          { { 8, -5, -.45f, .3f }, { 10, -7, .45f, .3f }, { 0, -6, 0, 0 }, { 0, -6, 0, 0 } }, .65f, .40f, .25f, 140, 110.0f, .6f, .75f, .5f },
+        { "Gospel Stack", "Smooth", "A full four-part choir around you: 3rd below, 3rd and 5th above, and a soft octave below for weight.",
+          { { 5, -6, -.35f, -.3f }, { 8, -5, .35f, 0 }, { 10, -7, -.6f, .3f }, { 1, -10, .6f, -1.0f } }, .70f, .55f, .20f, 120, 80.0f, .7f, .65f, .45f },
+        { "Soft Falsetto Octave", "Smooth", "A light, breathy octave above, like a falsetto double. Sits right behind the lead.",
+          { { 13, -9, 0, 1.5f }, { 0, -6, 0, 0 }, { 0, -6, 0, 0 }, { 0, -6, 0, 0 } }, .60f, .35f, .35f, 220, 70.0f, .5f, .85f, .7f },
+        { "Second Singer 3rd", "Smooth", "A 3rd above that behaves like another person singing: looser tuning, its own vibrato, a slight delay.",
+          { { 8, -4, .2f, .4f }, { 0, -6, 0, 0 }, { 0, -6, 0, 0 }, { 0, -6, 0, 0 } }, .45f, .55f, .35f, 120, 120.0f, .35f, .6f, .45f },
+        { "Ghost Doubles", "Smooth", "Two quiet doubles of your own note, left and right, for a thicker lead that doesn't sound pitched.",
+          { { 6, -9, -.7f, .2f }, { 6, -9, .7f, -.2f }, { 0, -6, 0, 0 }, { 0, -6, 0, 0 } }, .50f, .70f, .40f, 150, 60.0f, .5f, .7f, .6f },
+        { "Low Warm 3rds", "Smooth", "A 3rd below and a 10th below, deeper and warmer, for a moody, low stack.",
+          { { 5, -5, -.35f, -.5f }, { 20, -8, .35f, -1.0f }, { 0, -6, 0, 0 }, { 0, -6, 0, 0 } }, .65f, .40f, .25f, 90, 90.0f, .6f, .7f, .4f },
     };
     return list;
 }
@@ -97,6 +113,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout HarmoniesProcessor::createLa
     add ("humanize",   "Humanize",      { 0.0f, 1.0f }, 0.25f, pct);
     add ("consonants", "Breaths and S", { 0.0f, 1.0f }, 0.35f, pct);
     add ("focus",      "Ignore background", { 0.0f, 1.0f }, 0.50f, pct);
+    NormalisableRange<float> glide (0.0f, 300.0f); glide.setSkewForCentre (60.0f);
+    add ("glide",      "Glide",         glide, 60.0f, ms);
+    add ("vibrato",    "Vibrato",       { 0.0f, 1.0f }, 0.80f, pct);
+    add ("smooth",     "Smooth",        { 0.0f, 1.0f }, 0.70f, pct);
+    add ("air",        "Air",           { 0.0f, 1.0f }, 0.50f, pct);
+    add ("width",      "Width",         { 0.0f, 1.0f }, 1.00f, pct);
     add ("low_cut",    "Harmony Low Cut", lowCut, 120.0f, hz);
     add ("lead",       "Lead Level",    { -60.0f, 6.0f }, 0.0f, leadDb);
     add ("harmonies",  "Harmonies Level", { -24.0f, 12.0f }, 0.0f, db1);
@@ -111,7 +133,8 @@ HarmoniesProcessor::HarmoniesProcessor()
 {
     auto p = [this] (const juce::String& id) { auto* v = state.getRawParameterValue (id); jassert (v != nullptr); return v; };
     p_key = p ("key"); p_scale = p ("scale"); p_tune = p ("tune"); p_humanize = p ("humanize");
-    p_consonants = p ("consonants"); p_focus = p ("focus"); p_lead = p ("lead"); p_harm = p ("harmonies"); p_lowCut = p ("low_cut");
+    p_consonants = p ("consonants"); p_focus = p ("focus");
+    p_glide = p ("glide"); p_vibrato = p ("vibrato"); p_smooth = p ("smooth"); p_air = p ("air"); p_width = p ("width"); p_lead = p ("lead"); p_harm = p ("harmonies"); p_lowCut = p ("low_cut");
     for (int v = 0; v < kVoices; ++v)
     {
         p_int[v] = p (voiceId (v, "interval")); p_level[v] = p (voiceId (v, "level"));
@@ -163,6 +186,10 @@ void HarmoniesProcessor::readSettings()
     s.humanize = p_humanize->load();
     s.consonants = p_consonants->load();
     s.focus = p_focus->load();
+    s.glideMs = p_glide->load();
+    s.vibrato = p_vibrato->load();
+    s.smooth = p_smooth->load();
+    s.air = p_air->load();
     for (int v = 0; v < kVoices; ++v)
     {
         s.voices[(size_t) v].interval = (int) p_int[v]->load();
@@ -200,11 +227,12 @@ void HarmoniesProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
     // target gains: per-voice level and equal-power pan, times the harmonies master
     float tL[kVoices], tR[kVoices];
     const float master = dbToGain (p_harm->load());
+    const float width = juce::jlimit (0.0f, 1.0f, p_width->load());
     for (int v = 0; v < kVoices; ++v)
     {
         const bool on = ! hm::music::intervals()[(size_t) juce::jlimit (0, (int) hm::music::intervals().size() - 1, (int) p_int[v]->load())].off;
         const float g = on ? dbToGain (p_level[v]->load()) * master : 0.0f;
-        const float ang = (p_pan[v]->load() + 1.0f) * 0.25f * juce::MathConstants<float>::pi;
+        const float ang = (p_pan[v]->load() * width + 1.0f) * 0.25f * juce::MathConstants<float>::pi;
         tL[v] = g * std::cos (ang) * juce::MathConstants<float>::sqrt2;   // centre = unity on each side
         tR[v] = g * std::sin (ang) * juce::MathConstants<float>::sqrt2;
     }
@@ -342,6 +370,7 @@ void HarmoniesProcessor::setCurrentProgram (int index)
         set (voiceId (v, "tone"), p.v[v].tone);
     }
     set ("tune", p.tune); set ("humanize", p.humanize); set ("consonants", p.consonants); set ("low_cut", p.lowCut);
+    set ("glide", p.glide); set ("vibrato", p.vibrato); set ("smooth", p.smooth); set ("air", p.air); set ("width", 1.0f);
     ++presetChanges;
 }
 
