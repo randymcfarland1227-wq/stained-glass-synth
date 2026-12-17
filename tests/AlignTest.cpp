@@ -129,7 +129,7 @@ std::vector<float> sing (const std::vector<Syl>& syls, const Voice& vo, double s
 }
 
 // A lead line: phrases of syllables with gaps.
-std::vector<Syl> leadLine (unsigned seed, double totalSec, bool fast)
+std::vector<Syl> leadLine (unsigned seed, double totalSec, bool fast, bool legato = false)
 {
     Rng rng (seed);
     auto note = [] (Rng& r) { return r.pick (0, 6); };
@@ -148,10 +148,10 @@ std::vector<Syl> leadLine (unsigned seed, double totalSec, bool fast)
             y.midi = scale[note (rng)];
             y.vowel = vow (rng); y.cons = cons (rng);
             y.start = t;
-            y.dur = fast ? 0.09 + u (rng) * 0.10 : 0.16 + u (rng) * 0.45;
+            y.dur = fast ? 0.09 + u (rng) * 0.10 : legato ? 0.25 + u (rng) * 0.6 : 0.16 + u (rng) * 0.45;
             s.push_back (y);
             const double consLen = y.cons == 1 ? 0.085 : y.cons == 2 ? 0.018 : y.cons == 3 ? 0.028 : y.cons == 4 ? 0.05 : 0.0;
-            t += consLen + y.dur + 0.04 + u (rng) * 0.06;
+            t += consLen + y.dur + (legato ? 0.008 + u (rng) * 0.012 : 0.04 + u (rng) * 0.06);
         }
         t += 0.35 + u (rng) * 0.6;   // breath between phrases
     }
@@ -159,7 +159,7 @@ std::vector<Syl> leadLine (unsigned seed, double totalSec, bool fast)
 }
 
 // The same words sung again: a bit late or early (drifting), syllables longer or shorter.
-std::vector<Syl> sloppyCopy (const std::vector<Syl>& lead, unsigned seed, double drift, double jitter, double durVar, int interval)
+std::vector<Syl> sloppyCopy (const std::vector<Syl>& lead, unsigned seed, double drift, double jitter, double durVar, int interval, double minGap = 0.03)
 {
     Rng rng (seed);
     auto g = [] (Rng& r) { return r.gauss(); };
@@ -172,7 +172,7 @@ std::vector<Syl> sloppyCopy (const std::vector<Syl>& lead, unsigned seed, double
         d[k].start = lead[k].start + walk + u (rng) * jitter;
         d[k].dur = lead[k].dur * (1.0 + u (rng) * durVar);
         d[k].midi = lead[k].midi + interval;
-        d[k].start = std::max (d[k].start, prevEnd + 0.03);
+        d[k].start = std::max (d[k].start, prevEnd + minGap);
         const double consLen = d[k].cons == 1 ? 0.085 : d[k].cons == 2 ? 0.018 : d[k].cons == 3 ? 0.028 : d[k].cons == 4 ? 0.05 : 0.0;
         prevEnd = d[k].start + consLen + d[k].dur;
     }
@@ -295,6 +295,47 @@ double clickRatio (const std::vector<float>& orig, const std::vector<float>& y)
     return maxStep (y) / maxStep (orig);
 }
 
+// Choppiness: on held notes, how much the output's loudness wobbles against the take's own
+// loudness at the moment being played (10 ms windows). A smooth stretch follows the take;
+// a choppy one dips and bumps. Also the fastest speed change on sung parts.
+struct Chop { double meanDb = 0, worstDb = 0, fastest = 1.0, slowest = 1.0; };
+Chop choppiness (const std::vector<float>& dub, const std::vector<float>& y, const va::Result& r, double sr)
+{
+    const int win = (int) (sr * 0.010);
+    auto rms = [&] (const std::vector<float>& x, double t)
+    {
+        const long a = (long) std::lround (t * sr) - win / 2; double s = 0;
+        for (int k = 0; k < win; ++k) { const long q = a + k; if (q >= 0 && q < (long) x.size()) s += (double) x[(size_t) q] * x[(size_t) q]; }
+        return 10 * std::log10 (s / win + 1e-14);
+    };
+    auto shiftAt = [&] (double t)
+    {
+        const double f = (t - 0.0077) / r.hopSeconds;
+        const int i0 = juce::jlimit (0, (int) r.shiftMs.size() - 1, (int) std::floor (f)), i1 = std::min ((int) r.shiftMs.size() - 1, i0 + 1);
+        const double fr = juce::jlimit (0.0, 1.0, f - i0);
+        return (r.shiftMs[(size_t) i0] * (1 - fr) + r.shiftMs[(size_t) i1] * fr) / 1000.0;
+    };
+    double peak = -200; for (double t = 0; t < dub.size() / sr; t += 0.01) peak = std::max (peak, rms (dub, t));
+    std::vector<double> d; Chop c;
+    const double step = 0.005, len = (double) y.size() / sr;
+    for (double t = 0.05; t < len - 0.05; t += step)
+    {
+        const double u = t + shiftAt (t);
+        const double lu = rms (dub, u);
+        if (lu < peak - 25) continue;
+        // a held note: the take is steady around here
+        if (std::abs (rms (dub, u - 0.015) - lu) > 2.0 || std::abs (rms (dub, u + 0.015) - lu) > 2.0) continue;
+        d.push_back (std::abs (rms (y, t) - lu));
+        const double sp = 1.0 + (shiftAt (t + 0.01) - shiftAt (t - 0.01)) / 0.02;
+        c.fastest = std::max (c.fastest, sp); c.slowest = std::min (c.slowest, sp);
+    }
+    if (d.empty()) return c;
+    std::sort (d.begin(), d.end());
+    c.meanDb = std::accumulate (d.begin(), d.end(), 0.0) / d.size();
+    c.worstDb = d[(size_t) (0.99 * (d.size() - 1))];
+    return c;
+}
+
 void writeWav (const juce::File& f, const std::vector<std::vector<float>>& ch, double sr)
 {
     juce::AudioBuffer<float> b ((int) ch.size(), (int) ch[0].size());
@@ -310,13 +351,14 @@ struct Scenario
 {
     juce::String name;
     double sr = 48000, seconds = 24;
-    bool fast = false;
+    bool fast = false, legato = false;
+    double maxWobbleDb = 1.0;   // how much choppiness is allowed (average level wobble on held notes)
     Voice lead, dub;
     int interval = 0;
     double drift = 0.025, jitter = 0.03, durVar = 0.15, latency = 0.0;
     double bleedDb = -200, noiseDb = -200;
-    float tightness = 1.0f;
-    double maxMean = 5.0, maxP95 = 12.0;
+    float tightness = 1.0f, smoothness = 0.6f;
+    double maxMean = 10.0, maxP95 = 25.0;   // smooth mode trades a few ms on hard words for no choppiness
     unsigned seed = 1;
 };
 
@@ -324,8 +366,8 @@ struct Made { std::vector<float> guide; std::vector<std::vector<float>> dub; std
 Made make (const Scenario& sc)
 {
     Made m;
-    m.leadSyl = leadLine (sc.seed, sc.seconds, sc.fast);
-    m.dubSyl = sloppyCopy (m.leadSyl, sc.seed + 100, sc.drift, sc.jitter, sc.durVar, sc.interval);
+    m.leadSyl = leadLine (sc.seed, sc.seconds, sc.fast, sc.legato);
+    m.dubSyl = sloppyCopy (m.leadSyl, sc.seed + 100, sc.drift, sc.jitter, sc.durVar, sc.interval, sc.legato ? 0.008 : 0.03);
     for (auto& s : m.dubSyl) s.start += sc.latency;
     m.guide = sing (m.leadSyl, sc.lead, sc.sr, sc.seconds, sc.seed + 7);
     auto d = sing (m.dubSyl, sc.dub, sc.sr, sc.seconds, sc.seed + 9);
@@ -340,7 +382,8 @@ void runScenario (const Scenario& sc, const juce::File& outDir, bool writeDemo)
 {
     std::cout << "\n[" << sc.name << "]\n";
     auto m = make (sc);
-    va::Settings st; st.tightness = sc.tightness;
+    va::Settings st; st.tightness = sc.tightness; st.smoothness = sc.smoothness;
+    if (auto* e = std::getenv ("VA_SMOOTH")) st.smoothness = (float) std::atof (e);
     const auto t0 = juce::Time::getMillisecondCounterHiRes();
     auto r = va::align (m.guide, m.dub, sc.sr, st);
     const double ms = juce::Time::getMillisecondCounterHiRes() - t0;
@@ -371,6 +414,15 @@ void runScenario (const Scenario& sc, const juce::File& outDir, bool writeDemo)
     const double glRef = pitchGlitches (std::vector<float> (m.dub[0]), m.dubSyl, m.dubSyl, sc.sr, testedRef);
     std::cout << juce::String::formatted ("    pitch off on %.1f%% of %d moments (original take: %.1f%%)\n", gl * 100, tested, glRef * 100);
     check (gl <= glRef + std::max (0.02, 2.0 / std::max (1, tested)), "pitch untouched (same notes, no glitches)");   // short takes: allow 2 moments of measuring noise
+    const auto ch = choppiness (m.dub[0], r.audio[0], r, sc.sr);
+    std::cout << juce::String::formatted ("    smoothness: level wobble on held notes %.2f dB on average, worst %.1f dB; speed on sung notes %.2fx to %.2fx\n",
+                                          ch.meanDb, ch.worstDb, ch.slowest, ch.fastest);
+    {
+        const double stretch = 0.5 - 0.35 * juce::jlimit (0.0f, 1.0f, st.smoothness);
+        check (ch.fastest <= 1.0 + stretch + 0.03 && ch.slowest >= 1.0 / (1.0 + stretch) - 0.03,
+               juce::String::formatted ("sung notes only sped up or slowed down gently (allowed %.2fx to %.2fx)", 1.0 / (1.0 + stretch), 1.0 + stretch));
+    }
+    check (ch.meanDb <= sc.maxWobbleDb, juce::String::formatted ("smooth, not choppy (held-note wobble %.2f dB, allowed %.2f)", ch.meanDb, sc.maxWobbleDb));
     const double cr = clickRatio (m.dub[0], r.audio[0]);
     check (cr < 1.5, juce::String::formatted ("no clicks (sharpest edge %.2fx the original's)", cr));
     bool finite = true; for (float v : r.audio[0]) if (! std::isfinite (v)) finite = false;
@@ -446,12 +498,13 @@ int main (int argc, char** argv)
 
     std::vector<Scenario> sc;
     { Scenario s; s.name = "Double, same singer"; s.dub.formantScale = 1.03; s.dub.vibRate = 5.0; sc.push_back (s); }
-    { Scenario s; s.name = "Harmony a third up"; s.interval = 4; s.dub.formantScale = 1.05; s.dub.vibRate = 6.0; s.seed = 2; s.maxMean = 6; s.maxP95 = 15; sc.push_back (s); }
-    { Scenario s; s.name = "Male double under female lead"; s.dub.female = false; s.interval = -12; s.seed = 3; s.maxMean = 6; s.maxP95 = 15; sc.push_back (s); }
-    { Scenario s; s.name = "Double with headphone bleed and noise"; s.bleedDb = -22; s.noiseDb = -62; s.seed = 4; s.maxMean = 6; s.maxP95 = 15; sc.push_back (s); }
-    { Scenario s; s.name = "Fast ad-lib phrasing"; s.fast = true; s.jitter = 0.02; s.drift = 0.015; s.seed = 5; s.maxMean = 6; s.maxP95 = 15; sc.push_back (s); }
+    { Scenario s; s.name = "Harmony a third up"; s.interval = 4; s.dub.formantScale = 1.05; s.dub.vibRate = 6.0; s.seed = 2; s.maxMean = 10; s.maxP95 = 25; sc.push_back (s); }
+    { Scenario s; s.name = "Male double under female lead"; s.dub.female = false; s.interval = -12; s.seed = 3; s.maxMean = 10; s.maxP95 = 25; sc.push_back (s); }
+    { Scenario s; s.name = "Double with headphone bleed and noise"; s.bleedDb = -22; s.noiseDb = -62; s.seed = 4; s.maxMean = 12; s.maxP95 = 32; sc.push_back (s); }
+    { Scenario s; s.name = "Legato line, big timing differences"; s.legato = true; s.drift = 0.04; s.jitter = 0.05; s.durVar = 0.25; s.seed = 10; s.maxMean = 10; s.maxP95 = 30; sc.push_back (s); }
+    { Scenario s; s.name = "Fast ad-lib phrasing"; s.fast = true; s.jitter = 0.02; s.drift = 0.015; s.seed = 5; s.maxMean = 8; s.maxP95 = 18; sc.push_back (s); }
     { Scenario s; s.name = "Whole take 140 ms late"; s.latency = 0.14; s.seed = 6; sc.push_back (s); }
-    { Scenario s; s.name = "Half tightness"; s.tightness = 0.5f; s.seed = 7; s.maxMean = 7; s.maxP95 = 18; sc.push_back (s); }
+    { Scenario s; s.name = "Half tightness"; s.tightness = 0.5f; s.seed = 7; s.maxMean = 8; s.maxP95 = 18; sc.push_back (s); }
     { Scenario s; s.name = "44.1 kHz"; s.sr = 44100; s.seed = 8; sc.push_back (s); }
     { Scenario s; s.name = "96 kHz"; s.sr = 96000; s.seed = 9; s.seconds = 12; sc.push_back (s); }
 
@@ -460,7 +513,7 @@ int main (int argc, char** argv)
 
     for (size_t i = 0; i < sc.size(); ++i)
         if (only.isEmpty() || sc[i].name.containsIgnoreCase (only))
-            runScenario (sc[i], outDir, demos && i < 4);
+            runScenario (sc[i], outDir, demos && (i < 4 || sc[i].legato));
     if (only.isEmpty() || only == "exact") testExactShift();
 
     if (only.isEmpty() || only == "speed")

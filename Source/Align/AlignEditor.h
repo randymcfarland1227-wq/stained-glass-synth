@@ -77,7 +77,7 @@ private:
              alignedCard { 3, "Aligned", sg::ui::colours::teal };
     juce::TextButton captureButton { "Capture" }, filesButton { "Show files" }, clearButton { "Clear" };
     TakeView view { proc };
-    sg::ui::Section settings { "Alignment", sg::ui::colours::teal, 4 };
+    sg::ui::Section settings { "Alignment", sg::ui::colours::teal, 5 };
     DragTile dragTile { proc };
     juce::Label status, helpLine;
     juce::TooltipWindow tips { this, 600 };

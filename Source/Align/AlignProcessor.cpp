@@ -62,6 +62,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout AlignProcessor::createLayout
                     AudioParameterFloatAttributes().withStringFromValueFunction (pct)));
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { "max_shift", 1 }, "Max Move", NormalisableRange<float> (50.0f, 400.0f, 10.0f), 200.0f,
                     AudioParameterFloatAttributes().withStringFromValueFunction (ms)));
+    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { "smoothness", 1 }, "Smoothness", NormalisableRange<float> (0.0f, 1.0f), 0.6f,
+                    AudioParameterFloatAttributes().withStringFromValueFunction (pct)));
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { "match_ends", 1 }, "Match Word Ends", false));
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "hear", 1 }, "Hear", StringArray { "Aligned", "Original" }, 0));
     return layout;
@@ -75,7 +77,7 @@ AlignProcessor::AlignProcessor()
       state (*this, nullptr, "VocalAlign", createLayout())
 {
     p_hear = state.getRawParameterValue ("hear");
-    for (auto id : { "tightness", "max_shift", "match_ends" }) state.addParameterListener (id, this);
+    for (auto id : { "tightness", "max_shift", "smoothness", "match_ends" }) state.addParameterListener (id, this);
     fifoBuf.setSize (3, kFifoFrames);
     headers.resize ((size_t) kHeaders);
     setMessage ("Send the lead vocal to the sidechain, press Capture, then play the part.");
@@ -88,7 +90,7 @@ AlignProcessor::~AlignProcessor()
     worker.signalThreadShouldExit();
     worker.notify();
     worker.stopThread (8000);
-    for (auto id : { "tightness", "max_shift", "match_ends" }) state.removeParameterListener (id, this);
+    for (auto id : { "tightness", "max_shift", "smoothness", "match_ends" }) state.removeParameterListener (id, this);
 }
 
 bool AlignProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -326,6 +328,7 @@ va::Settings AlignProcessor::currentSettings() const
     va::Settings s;
     s.tightness = state.getRawParameterValue ("tightness")->load();
     s.maxShiftMs = state.getRawParameterValue ("max_shift")->load();
+    s.smoothness = state.getRawParameterValue ("smoothness")->load();
     s.matchEnds = state.getRawParameterValue ("match_ends")->load() > 0.5f;
     return s;
 }

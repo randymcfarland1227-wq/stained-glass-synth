@@ -28,6 +28,7 @@ struct Settings
 {
     float tightness = 1.0f;       // 0..1: how much of the timing difference to remove
     float maxShiftMs = 200.0f;    // how far any moment may move (on top of an overall offset)
+    float smoothness = 0.6f;      // 0..1: how gently sung notes may be sped up or slowed down (1 = gentlest)
     bool matchEnds = false;       // fade the dub out where the guide has stopped singing
 };
 
@@ -522,7 +523,7 @@ inline Result align (const std::vector<float>& guide, const std::vector<std::vec
     //  - the offset is held constant from 24 ms before to 24 ms after it (longer than a rendering
     //    window), so the attack is copied whole, never smeared or echoed early.
     // The speed limits below are then met by the frames around the anchors.
-    std::vector<uint8_t> fixedOut ((size_t) N, 0);
+    std::vector<int> fixedOut ((size_t) N, 0);   // which word start holds this frame (1-based), 0 = free
     {
         const std::vector<float>& on = D.onset;
         const int pre = (int) std::ceil (0.024 * sr / an.hop), post = (int) std::ceil (0.024 * sr / an.hop);
@@ -556,25 +557,24 @@ inline Result align (const std::vector<float>& guide, const std::vector<std::vec
             }
             merged.push_back (x);
         }
-        // Hold each word start back to the quietest moment before it (up to 150 ms), so the
-        // consonant that leads into the word moves with it and any timing change happens in the
-        // gap between words, where it can't be heard.
+        // Hold each word start back to where its sound begins (up to 150 ms before the attack), so
+        // the consonant leading into the word moves with it. The silence before that stays free, so
+        // timing changes happen there, where they can't be heard.
         std::vector<int> valley (merged.size(), -1);
         {
             const int back = (int) std::ceil (0.150 * sr / an.hop);
             for (size_t q = 0; q < merged.size(); ++q)
             {
                 const int ja = merged[q].ja;
-                const int lo = std::max ({ 1, ja - back, q > 0 ? merged[q - 1].ja + mergeGap / 2 : 1 });
-                int best = -1; float bestDb = 1e9f;
-                for (int j = lo; j <= ja - pre / 2; ++j)
-                    if (D.loudDb[(size_t) j] < bestDb - 0.01f) { bestDb = D.loudDb[(size_t) j]; best = j; }
                 float peak = -1e9f;
                 for (int j = ja; j <= std::min (D.numFrames - 1, ja + attack); ++j) peak = std::max (peak, D.loudDb[(size_t) j]);
-                if (best >= 0 && bestDb < peak - 9.0f)
+                const int stop = std::max ({ 1, ja - back, q > 0 ? merged[q - 1].ja + mergeGap / 2 : 1 });
+                int j = ja;
+                while (j > stop && D.loudDb[(size_t) j - 1] > peak - 25.0f) --j;
+                if (j > stop)   // found the silence before the word
                 {
-                    valley[q] = best;
-                    merged[q].lo = std::min (merged[q].lo, best - 2);
+                    valley[q] = j - 1;
+                    merged[q].lo = std::min (merged[q].lo, j - 2);
                 }
             }
         }
@@ -589,8 +589,10 @@ inline Result align (const std::vector<float>& guide, const std::vector<std::vec
         FineEnvelope fg (guide.data(), (int) guide.size(), sr), fd (mono.data(), len, sr);
         std::vector<std::pair<int, double>> deltas;   // fine corrections, spread to the frames between word starts
         std::vector<uint8_t> refined ((size_t) N, 0);
+        int anchorId = 0;
         for (auto& A : merged)
         {
+            ++anchorId;
             // output frame whose input lands closest to the anchor
             int ia = -1; double bestD = 1e9;
             const int guess = (int) std::lround (A.ja - o[(size_t) juce::jlimit (0, N - 1, A.ja - centre)]);
@@ -633,7 +635,7 @@ inline Result align (const std::vector<float>& guide, const std::vector<std::vec
             if (std::getenv ("VA_TRACE")) fprintf (stderr, "anchor t=%.3f raw=%.2f final=%.2f gOn=%.2f gAct=%.2f ref=%d\n", an.frameCentre (ia) / sr, o[(size_t) ia] * an.hop * 1000.0 / sr, v * an.hop * 1000.0 / sr, gOn, gAct, (int) didRefine);
            #endif
             const int i0 = std::max (0, ia - (A.ja - A.lo)), i1 = std::min (N - 1, ia + (A.hi - A.ja));
-            for (int i = i0; i <= i1; ++i) if (! fixedOut[(size_t) i]) { o[(size_t) i] = v; fixedOut[(size_t) i] = 1; refined[(size_t) i] = didRefine; }
+            for (int i = i0; i <= i1; ++i) if (! fixedOut[(size_t) i]) { o[(size_t) i] = v; fixedOut[(size_t) i] = anchorId; refined[(size_t) i] = didRefine; }
         }
         // Between two refined word starts: if the rough curve only wobbles (within 1.5 frames of the
         // straight line joining them) it is measurement grain, so use the line; otherwise keep its shape.
@@ -656,19 +658,85 @@ inline Result align (const std::vector<float>& guide, const std::vector<std::vec
                 {
                     if (refined[(size_t) i]) continue;
                     const double x = (i - a0) / (double) (a1 - a0);
-                    if (worst <= 1.5) o[(size_t) i] = v0 + (v1 - v0) * x;
+                    if (worst <= 3.0) o[(size_t) i] = v0 + (v1 - v0) * x;
                     else o[(size_t) i] += deltas[q].second + (deltas[q + 1].second - deltas[q].second) * x;
                 }
             }
         }
     }
-    // keep the local speed between 0.5x and 2x (offset change per frame in [-0.5, +1]); held frames stay put
-    for (int pass = 0; pass < 4; ++pass)
+    // Speed limits, so nothing sounds chopped. On sung notes the take may only be sped up or slowed
+    // down gently (how gently is the Smoothness setting); in gaps it may move freely; each word
+    // start is held whole. Where a word can't reach its spot within those limits it lands a little
+    // off rather than being squeezed.
     {
-        for (int i = N - 2; i >= 0; --i)
-            if (! fixedOut[(size_t) i]) o[(size_t) i] = juce::jlimit (o[(size_t) i + 1] - 1.0, o[(size_t) i + 1] + 0.5, o[(size_t) i]);
-        for (int i = 1; i < N; ++i)
-            if (! fixedOut[(size_t) i]) o[(size_t) i] = juce::jlimit (o[(size_t) i - 1] - 0.5, o[(size_t) i - 1] + 1.0, o[(size_t) i]);
+        const double s = juce::jlimit (0.0f, 1.0f, st.smoothness);
+        const double stretch = 0.5 - 0.35 * s;                  // sung notes: up to (1 + stretch)x faster
+        const double sungUp = stretch, sungDn = stretch / (1.0 + stretch);
+        // A frame counts as sung if the take is heard singing there, where it is now or where a
+        // move puts it; repeat until no new sung frames turn up.
+        const std::vector<double> target = o;
+        std::vector<char> sungMark ((size_t) N, 0);
+        for (int pass = 0; pass < 5; ++pass)
+        {
+            bool grew = false;
+            for (int i = 0; i < N; ++i)
+            {
+                const int j = juce::jlimit (0, D.numFrames - 1, (int) std::lround (i + o[(size_t) i]));
+                if (! sungMark[(size_t) i] && D.activity[(size_t) j] > 0.2f) { sungMark[(size_t) i] = 1; grew = true; }   // only the take being played can sound chopped
+            }
+            if (pass > 0 && ! grew) break;
+            o = target;
+            std::vector<double> up ((size_t) N, 3.0), dn ((size_t) N, 0.75);
+            for (int i = 1; i < N; ++i)
+            {
+                if (fixedOut[(size_t) i] != 0 && fixedOut[(size_t) i] == fixedOut[(size_t) i - 1]) { up[(size_t) i] = 0; dn[(size_t) i] = 0; }
+                else if (sungMark[(size_t) i]) { up[(size_t) i] = sungUp; dn[(size_t) i] = sungDn; }
+            }
+            // Word starts first: where two neighbours can't both be reached within the limits, each
+            // gives up half of the difference, so no single word lands far off.
+            struct Hold { int a, b; double v; };
+            std::vector<Hold> holds;
+            for (int i = 0; i < N; ++i)
+                if (fixedOut[(size_t) i] != 0 && (i == 0 || fixedOut[(size_t) i - 1] != fixedOut[(size_t) i]))
+                {
+                    int e = i; while (e + 1 < N && fixedOut[(size_t) e + 1] == fixedOut[(size_t) i]) ++e;
+                    holds.push_back ({ i, e, o[(size_t) i] });
+                }
+            std::vector<double> capUp (holds.size(), 0.0), capDn (holds.size(), 0.0);
+            for (size_t k = 0; k + 1 < holds.size(); ++k)
+                for (int i = holds[k].b + 1; i <= holds[k + 1].a; ++i) { capUp[k] += up[(size_t) i]; capDn[k] += dn[(size_t) i]; }
+            for (int iter = 0; iter < 20000; ++iter)
+            {
+                bool changed = false;
+                for (size_t k = 0; k + 1 < holds.size(); ++k)
+                {
+                    const double d = holds[k + 1].v - holds[k].v;
+                    double e = 0;
+                    if (d > capUp[k] + 1e-4) e = d - capUp[k] + 1e-5;
+                    else if (d < -capDn[k] - 1e-4) e = d + capDn[k] - 1e-5;
+                    if (e != 0) { holds[k].v += 0.5 * e; holds[k + 1].v -= 0.5 * e; changed = true; }
+                }
+                if (! changed) break;
+            }
+            for (auto& h : holds) for (int i = h.a; i <= h.b; ++i) o[(size_t) i] = h.v;
+
+            // Everything between follows the match as closely as the limits allow, always staying able
+            // to reach the next word start in time.
+            const double inf = 1e18;
+            std::vector<double> rlo ((size_t) N), rhi ((size_t) N);
+            for (int i = N - 1; i >= 0; --i)
+            {
+                if (fixedOut[(size_t) i] != 0) { rlo[(size_t) i] = rhi[(size_t) i] = o[(size_t) i]; continue; }
+                rlo[(size_t) i] = i + 1 < N ? rlo[(size_t) i + 1] - up[(size_t) i + 1] : -inf;
+                rhi[(size_t) i] = i + 1 < N ? rhi[(size_t) i + 1] + dn[(size_t) i + 1] : inf;
+            }
+            for (int i = 0; i < N; ++i)
+            {
+                double lo = rlo[(size_t) i], hi = rhi[(size_t) i];
+                if (i > 0 && fixedOut[(size_t) i] == 0) { lo = std::max (lo, o[(size_t) i - 1] - dn[(size_t) i]); hi = std::min (hi, o[(size_t) i - 1] + up[(size_t) i]); }
+                if (fixedOut[(size_t) i] == 0) o[(size_t) i] = lo <= hi ? juce::jlimit (lo, hi, o[(size_t) i]) : 0.5 * (lo + hi);
+            }
+        }
     }
 
     R.shiftMs.resize ((size_t) N); R.guideActivity = G.activity;

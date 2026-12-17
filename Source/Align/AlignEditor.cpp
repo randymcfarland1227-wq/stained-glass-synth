@@ -464,6 +464,7 @@ AlignEditor::AlignEditor (AlignProcessor& p)
     auto& st = proc.state;
     settings.add (st, "tightness", "Tightness", "How much of the timing difference to remove. 100% lines it up fully; lower keeps some of the natural looseness.");
     settings.add (st, "max_shift", "Max move", "The furthest any word may move, beyond the overall offset. Raise it for very loose takes.");
+    settings.add (st, "smoothness", "Smoothness", "How gently notes may be sped up or slowed down. Higher sounds smoother and more natural; lower pulls every word tighter to the lead.");
     settings.add (st, "match_ends", "Match word ends", "Also fade your part out where the lead stops, so endings and breaths cut off together.");
     settings.add (st, "hear", "Hear", "Aligned plays the lined-up part. Original plays the take as it was, to compare.");
     addAndMakeVisible (settings);
