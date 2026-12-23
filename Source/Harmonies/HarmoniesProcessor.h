@@ -14,6 +14,8 @@ struct HarmonyPreset
     float tune, humanize, consonants, lowCut;
     // added in 1.1; presets that leave them out get these
     float glide = 60.0f, vibrato = 0.8f, smooth = 0.7f, air = 0.5f;
+    // added in 1.2
+    float blend = 0.6f;
 };
 
 class HarmoniesProcessor : public juce::AudioProcessor, private juce::Timer
@@ -76,7 +78,7 @@ private:
 
     std::atomic<float>* p_key {}; std::atomic<float>* p_scale {};
     std::atomic<float>* p_tune {}; std::atomic<float>* p_humanize {}; std::atomic<float>* p_consonants {}; std::atomic<float>* p_focus {};
-    std::atomic<float>* p_glide {}; std::atomic<float>* p_vibrato {}; std::atomic<float>* p_smooth {}; std::atomic<float>* p_air {}; std::atomic<float>* p_width {};
+    std::atomic<float>* p_glide {}; std::atomic<float>* p_vibrato {}; std::atomic<float>* p_smooth {}; std::atomic<float>* p_air {}; std::atomic<float>* p_width {}; std::atomic<float>* p_blend {};
     std::atomic<float>* p_lead {}; std::atomic<float>* p_harm {}; std::atomic<float>* p_lowCut {};
     std::atomic<float>* p_int[kVoices] {}; std::atomic<float>* p_level[kVoices] {};
     std::atomic<float>* p_pan[kVoices] {}; std::atomic<float>* p_tone[kVoices] {};
@@ -97,6 +99,7 @@ private:
     bool gainsInit = false;
     hm::Biquad lowCut1[2], lowCut2[2];
     float lastLowCut = -1.0f;
+    hm::BlendBus blendBus;
 
     // find key
     std::atomic<bool> findKeyWanted { false };

@@ -220,6 +220,132 @@ namespace music
     }
 }
 
+// ---------------------------------------------------------------- Blend: helps the harmonies sit under the lead
+// What a mix engineer does to backing vocals so they support the lead instead of competing with it:
+//  - a dip in the presence range (about 3 kHz), where the ear finds the lead's words,
+//  - a softer top end,
+//  - gentle evening out of the level (the harmony's loud moments are pulled toward its average),
+//  - a short, soft room that puts the harmonies a little behind the lead.
+class BlendBus
+{
+public:
+    void prepare (double sampleRate)
+    {
+        sr = sampleRate;
+        for (int c = 0; c < 2; ++c)
+        {
+            const double apMs[2][4] = { { 4.7, 7.3, 11.1, 16.9 }, { 5.3, 8.1, 12.3, 18.1 } };
+            for (int k = 0; k < 4; ++k) ap[c][k].prepare ((int) std::lround (apMs[c][k] * 0.001 * sr));
+            comb[c].assign ((size_t) std::lround ((c == 0 ? 0.0371 : 0.0419) * sr), 0.0f); combPos[c] = 0; combLp[c] = 0;
+            pre[c].assign ((size_t) std::lround (0.009 * sr) + 1, 0.0f); prePos[c] = 0;
+        }
+        fastCoefA = (float) (1.0 - std::exp (-1.0 / (0.02 * sr)));
+        fastCoefR = fastCoefA;   // the same both ways: a steady note is not turned down at all
+        slowCoef = (float) (1.0 - std::exp (-1.0 / (1.5 * sr)));
+        slowCoefUp = (float) (1.0 - std::exp (-1.0 / (1.0 * sr)));
+        gainCoef = (float) (1.0 - std::exp (-1.0 / (0.01 * sr)));
+        lastBlend = -1.0f;
+        reset();
+    }
+    void reset()
+    {
+        for (int c = 0; c < 2; ++c)
+        {
+            presence[c].reset(); shelf[c].reset();
+            for (auto& a : ap[c]) a.clear();
+            std::fill (comb[c].begin(), comb[c].end(), 0.0f); combLp[c] = 0;
+            std::fill (pre[c].begin(), pre[c].end(), 0.0f);
+        }
+        envFast = envSlow = 0; gain = 1;
+    }
+
+    // L and R are the harmony bus (lead not included). blend 0..1
+    void process (float& L, float& R, float blend)
+    {
+        if (std::abs (blend - lastBlend) > 0.002f) design (blend);
+        if (blend <= 0.001f) return;
+        float x[2] = { presence[0].process (L), presence[1].process (R) };
+        x[0] = shelf[0].process (x[0]); x[1] = shelf[1].process (x[1]);
+        // evening out: stereo linked, only ever turns down, never up
+        const float e = 0.5f * (x[0] * x[0] + x[1] * x[1]);
+        envFast += (e - envFast) * (e > envFast ? fastCoefA : fastCoefR);
+        if (envSlow < 0.05f * envFast) envSlow = envFast;   // first entrance after a long silence: start the average there
+        envSlow += (e - envSlow) * (e > envSlow ? slowCoefUp : slowCoef);
+        float target = 1.0f;
+        // only the loud moments are pulled toward the part's average (at most 6 dB)
+        if (envSlow > 1e-10f && envFast > envSlow)
+            target = std::max (0.5f, std::pow (envFast / envSlow, -0.5f * blend));   // 2.5:1 at the default 60%
+        gain += (target - gain) * gainCoef;
+        for (int c = 0; c < 2; ++c)
+        {
+            const float d = x[c] * gain;
+            // small room: a short pre-delay, diffusion, and one soft, damped echo of the room
+            auto& pd = pre[c];
+            const float delayed = pd[(size_t) prePos[c]]; pd[(size_t) prePos[c]] = d; prePos[c] = (prePos[c] + 1) % (int) pd.size();
+            float y = delayed;
+            for (auto& a : ap[c]) y = a.process (y, 0.62f);
+            auto& cb = comb[c];
+            const float back = cb[(size_t) combPos[c]];
+            combLp[c] += (back - combLp[c]) * 0.35f;
+            cb[(size_t) combPos[c]] = y + combLp[c] * 0.42f;
+            combPos[c] = (combPos[c] + 1) % (int) cb.size();
+            const float wet = y + 0.6f * combLp[c];
+            (c == 0 ? L : R) = d * (1.0f - 0.12f * blend) + wet * 0.2f * blend;
+        }
+    }
+
+private:
+    struct Allpass
+    {
+        std::vector<float> buf; int pos = 0;
+        void prepare (int n) { buf.assign ((size_t) std::max (1, n), 0.0f); pos = 0; }
+        void clear() { std::fill (buf.begin(), buf.end(), 0.0f); pos = 0; }
+        float process (float x, float g)
+        {
+            const float d = buf[(size_t) pos];
+            const float v = x + g * d;
+            buf[(size_t) pos] = v;
+            pos = (pos + 1) % (int) buf.size();
+            return d - g * v;
+        }
+    };
+    static void peaking (Biquad& b, double f, double q, double db, double sr)
+    {
+        const double A = std::pow (10.0, db / 40.0), w = 2 * kPi * f / sr, al = std::sin (w) / (2 * q), c = std::cos (w);
+        const double a0 = 1 + al / A;
+        b.b0 = (float) ((1 + al * A) / a0); b.b1 = (float) (-2 * c / a0); b.b2 = (float) ((1 - al * A) / a0);
+        b.a1 = (float) (-2 * c / a0); b.a2 = (float) ((1 - al / A) / a0);
+    }
+    static void highShelf (Biquad& b, double f, double db, double sr)
+    {
+        const double A = std::pow (10.0, db / 40.0), w = 2 * kPi * f / sr, c = std::cos (w), s = std::sin (w);
+        const double al = s / 2 * std::sqrt (2.0), sq = 2 * std::sqrt (A) * al;
+        const double a0 = (A + 1) - (A - 1) * c + sq;
+        b.b0 = (float) (A * ((A + 1) + (A - 1) * c + sq) / a0);
+        b.b1 = (float) (-2 * A * ((A - 1) + (A + 1) * c) / a0);
+        b.b2 = (float) (A * ((A + 1) + (A - 1) * c - sq) / a0);
+        b.a1 = (float) (2 * ((A - 1) - (A + 1) * c) / a0);
+        b.a2 = (float) (((A + 1) - (A - 1) * c - sq) / a0);
+    }
+    void design (float blend)
+    {
+        lastBlend = blend;
+        for (int c = 0; c < 2; ++c)
+        {
+            peaking (presence[c], 3000.0, 0.7, -8.0 * blend, sr);
+            highShelf (shelf[c], std::min (8000.0, 0.4 * sr), -4.0 * blend, sr);
+        }
+    }
+
+    double sr = 48000;
+    Biquad presence[2], shelf[2];
+    Allpass ap[2][4];
+    std::vector<float> comb[2], pre[2];
+    int combPos[2] {}, prePos[2] {};
+    float combLp[2] {};
+    float envFast = 0, envSlow = 0, gain = 1, fastCoefA = 0, fastCoefR = 0, slowCoef = 0, slowCoefUp = 0, gainCoef = 0, lastBlend = -1;
+};
+
 // ---------------------------------------------------------------- the engine
 struct PitchFrame
 {
@@ -335,6 +461,10 @@ public:
             vs.lfoPhase1 = 0.37 * (v + 1); vs.lfoPhase2 = 0.71 * (v + 2);
             vs.lfoRate1 = (0.11 + 0.07 * v) / sr; vs.lfoRate2 = (0.23 + 0.05 * v) / sr;
             vs.sinceVoiced = 1e9;
+            vs.rng = 0x9e3779b9u * (uint32_t) (v + 1) + 12345u;
+            vs.wanderPhase = vs.rand01(); vs.wanderRate = (0.09 + 0.05 * vs.rand01()) / sr;
+            vs.vibPhase = vs.rand01(); vs.vibRate = 4.9 + 0.9 * vs.rand01();
+            vs.levelPhase1 = vs.rand01(); vs.levelPhase2 = vs.rand01();
         }
         for (auto& h : keyHist) h = 0;
         keySeconds = 0;
@@ -430,7 +560,14 @@ public:
                         const double ap = (double) nOut - latencySamples - vs.delay - (0.002 + 0.0015 * v) * sr;
                         airNow = settings.air * vs.airGate * airBuf[(size_t) (((int64_t) ap) & kMask)];
                     }
-                    if (o) o[done + i] = active ? a * vs.applied + airNow : 0.0f;
+                    // Humanize: each voice's level drifts slowly by a dB or so, as a singer's does, so the stack
+                    // doesn't swell and fade in perfect step with the lead
+                    if ((nOut & 31) == 0)
+                    {
+                        vs.levelPhase1 += 32.0 * 0.13 / sr; vs.levelPhase2 += 32.0 * 0.29 / sr;
+                        vs.levelDrift = 1.0f + (float) (settings.humanize * 0.16 * (0.6 * std::sin (2 * kPi * vs.levelPhase1) + 0.4 * std::sin (2 * kPi * vs.levelPhase2)));
+                    }
+                    if (o) o[done + i] = active ? (a * vs.applied + airNow) * vs.levelDrift : 0.0f;
                     a = 0.0f;
                 }
             }
@@ -455,6 +592,18 @@ private:
         double musical = 0, sinceVoiced = 1e9;   // smoothed harmony offset (semitones), time since last sung grain
         float swell = 1, airGate = 0;
         bool flip = false;
+        // 1.2: each voice behaves like its own singer (all of it scaled by Humanize)
+        uint32_t rng = 1;
+        double phraseDelay = 0;                  // this phrase's lateness, as a share of the voice's usual
+        bool restPicked = false;
+        double wanderPhase = 0, wanderRate = 0;  // slow timing drift within a phrase
+        double vibPhase = 0, vibRate = 0;        // the voice's own vibrato
+        double sinceNote = 0;                    // samples since this voice's note began
+        double scoop = 0, scoopTau = 1;          // semitones off the note at its start, easing away
+        double leadVib = 0;                      // how much the lead is moving around its note (semitones, average)
+        double levelPhase1 = 0, levelPhase2 = 0; // slow level drift
+        float levelDrift = 1;
+        double rand01() { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return (double) (rng & 0xffffff) / (double) 0x1000000; }
     };
 
     // ---- pitch tracking (fast YIN)
@@ -747,10 +896,15 @@ private:
             {
                 notePeak = std::max (notePeak, rms);
                 const float relDb = 16.0f - 8.0f * focus;
-                if (newNote) notePeak = rms;   // a new note (also sung straight on from the last one) starts its own peak
+                // a new note (also sung straight on from the last one) starts its own peak. That includes a
+                // legato slide to another note, which moves a little each moment: a tail stays on its pitch,
+                // so once the pitch has moved more than half a semitone from where the peak was, it is singing.
+                // (1.1 read a slide into a softer note as the last note's tail and dropped the harmony.)
+                // (Only on a very clear reading: echo and backing under it blur the reading and wander in pitch.)
+                if (newNote || (std::abs (m - notePeakMidi) > 0.6f && dmin < 0.06f)) { notePeak = rms; notePeakMidi = m; }
                 if (rms < notePeak * std::pow (10.0f, -relDb / 20.0f)) { echoLock = true; echoLevel = notePeak; echoMidi = m; echoFloor = rms; echoTail = true; }
             }
-            else if (voiced && ! echoLock) notePeak = rms;
+            else if (voiced && ! echoLock) { notePeak = rms; notePeakMidi = m; }
             if (echoLock)
             {
                 if (! loud) echoLock = false;
@@ -996,11 +1150,28 @@ private:
         const auto& iv = music::intervals()[(size_t) std::clamp (vset.interval, 0, (int) music::intervals().size() - 1)];
         const bool isDouble = ! iv.off && iv.steps == 0;
 
-        // humanize: each voice sits a little late and drifts a few cents, like a real stack
+        // humanize: each voice is its own singer. It comes in a little late (by a different amount every
+        // phrase, as real backing singers do), drifts in time within the phrase, and drifts a few cents.
+        // A real double sits further behind than a harmony: close copies of the same voice comb-filter.
         const double hz = settings.humanize;
         const double baseMs[kVoices] = { 9.0, 14.0, 19.0, 24.0 };
-        const double targetDelay = (hz * baseMs[v] + (isDouble ? 12.0 : 0.0)) * sr / 1000.0;
-        const double maxStep = 0.002 * sr;   // glide the timing, never jump
+        const bool resting = vs.sinceVoiced > 0.06 * sr;
+        if (! resting) vs.restPicked = false;
+        else if (! vs.restPicked)
+        {
+            vs.restPicked = true;
+            // a new phrase is coming: pick this voice's lateness for it (between about 0.5x and 1.5x its usual)
+            vs.phraseDelay = (0.55 + 0.9 * vs.rand01());
+            vs.wanderRate = (0.09 + 0.08 * vs.rand01()) / sr;
+        }
+        const double usualMs = isDouble ? 20.0 : baseMs[v];
+        const double wanderMs = 4.0 * std::sin (2 * kPi * vs.wanderPhase);
+        const double targetDelay = (hz * (usualMs * (vs.phraseDelay > 0 ? vs.phraseDelay : 1.0) + wanderMs)
+                                    + (isDouble ? 12.0 : 0.0)) * sr / 1000.0;
+        vs.wanderPhase += vs.wanderRate * std::max (1.0, vs.g.spacing);
+        // between phrases the timing can move straight to the new lateness (nothing is sounding);
+        // while singing it glides slowly, never jumps
+        const double maxStep = hz < 0.01 ? 0.002 * sr : (resting ? 1.0e9 : 0.004 * std::max (1.0, vs.g.spacing));
         vs.delay += std::clamp (targetDelay - vs.delay, -maxStep, maxStep);
 
         vs.lfoPhase1 += vs.lfoRate1 * vs.g.spacing; vs.lfoPhase2 += vs.lfoRate2 * vs.g.spacing;
@@ -1024,16 +1195,43 @@ private:
             // Glide: the harmony slides to its next note over a few tens of ms, like a singer, instead of
             // jumping there between two grains. A new phrase starts right on its note.
             const double musicalTarget = exact + settings.tune * ((double) f.note - f.centre);
+            // a new note for this voice: real singers rarely land dead on it. They scoop up into it (now and
+            // then fall into it from above) and settle over the first tens of milliseconds.
+            if (target != vs.lastTarget || freshNote)
+            {
+                const double size = (freshNote ? 0.35 : 0.15) * (0.4 + 0.8 * vs.rand01());
+                vs.scoop = -hz * size * (vs.rand01() < 0.2 ? -0.6 : 1.0);
+                vs.scoopTau = (0.035 + 0.05 * vs.rand01()) * sr;
+                vs.sinceNote = 0;
+            }
             if (freshNote || settings.glideMs < 1.0f) vs.musical = musicalTarget;
             else vs.musical += (musicalTarget - vs.musical) * (1.0 - std::exp (-dt / (0.001 / 3.0 * settings.glideMs * sr)));   // there in about glideMs
             // Vibrato: how much of the singer's vibrato and wobble the harmony copies (the rest is left out,
             // so the stack doesn't move in perfect lockstep with the lead)
-            double shift = vs.musical + (1.0 - std::clamp ((double) settings.vibrato, 0.0, 1.0)) * ((double) f.centre - f.midi);
+            const double notCopied = 1.0 - std::clamp ((double) settings.vibrato, 0.0, 1.0);
+            const double leadDev = (double) f.midi - f.centre;
+            double shift = vs.musical - notCopied * leadDev;
+            // ...and in place of the part not copied, the voice sings its own vibrato: about as deep as yours,
+            // at its own speed, starting a moment into each held note, so the stack breathes instead of
+            // wobbling in lockstep
+            vs.leadVib += (std::min (std::abs (leadDev), 0.8) - vs.leadVib) * (1.0 - std::exp (-dt / (0.3 * sr)));
+            vs.sinceNote += dt;
+            vs.vibPhase += vs.vibRate * (1.0 + 0.08 * std::sin (2 * kPi * 0.37 * vs.levelPhase2)) * dt / sr;   // its speed drifts a little too
+            {
+                const double own = std::min (1.0, 2.0 * hz) * notCopied;
+                const double depth = std::min (0.45, vs.leadVib * 1.4) * 0.85;   // average to peak of a sine, a little shallower than yours
+                const double ramp = std::clamp ((vs.sinceNote / sr - 0.18) / 0.3, 0.0, 1.0);
+                shift += own * depth * ramp * std::sin (2 * kPi * vs.vibPhase);
+            }
+            shift += vs.scoop;
+            vs.scoop *= std::exp (-dt / vs.scoopTau);
             const double driftCents = (hz * 9.0 + (isDouble ? 6.0 : 0.0))
                                       * (0.6 * std::sin (2 * kPi * vs.lfoPhase1) + 0.4 * std::sin (2 * kPi * vs.lfoPhase2));
             shift += driftCents / 100.0;
             ratio = std::clamp (std::pow (2.0, shift / 12.0), 0.25, 4.0);
-            phi = std::pow (2.0, (double) vset.formantSemis / 12.0);
+            // every singer's voice is shaped a little differently: a small, fixed tone offset per voice
+            const double ownTone[kVoices] = { 0.35, -0.3, 0.2, -0.4 };
+            phi = std::pow (2.0, ((double) vset.formantSemis + hz * ownTone[v]) / 12.0);
             gain = 1.0f;
             vs.lastTarget = target;
             // each phrase eases in over a few tens of ms (Smooth), rather than starting at full level
@@ -1185,7 +1383,7 @@ private:
     float lastGoodPeriod = 0, lastGoodMidi = 0, jumpMidi = 0; int jumpCount = 0, sinceVoiced = 1000;
     int holdHops = 0;
     struct EchoSlot { float midi = 0, level = 0; };
-    std::vector<EchoSlot> echoHist; int echoPos = 0; bool echoLock = false; float echoLevel = 0, echoMidi = 0, echoFloor = 0, notePeak = 0, prevM = 0; bool echoCleared = false, echoTail = false; int echoAge = 0, echoMisses = 0, noteFrames = 0;
+    std::vector<EchoSlot> echoHist; int echoPos = 0; bool echoLock = false; float echoLevel = 0, echoMidi = 0, echoFloor = 0, notePeak = 0, notePeakMidi = 0, prevM = 0; bool echoCleared = false, echoTail = false; int echoAge = 0, echoMisses = 0, noteFrames = 0;
     std::vector<PitchFrame> frames; int64_t frameCount = 0;
     float lastPeriods[3] {}; bool lastVoiced[3] {};
     int heldNote = -1, centreNote = -1;

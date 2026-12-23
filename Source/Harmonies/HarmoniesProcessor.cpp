@@ -32,49 +32,71 @@ juce::String HarmoniesProcessor::noteName (int midi)
 // 6 Double, 7 2nd above, 8 3rd above, 9 4th above, 10 5th above, 11 6th above, 12 7th above,
 // 13 Octave above, 14 9th above, 15 10th above, 16 11th above, 17 12th above,
 // 18 2nd below, 19 7th below, 20 10th below.
-// The last four numbers of a preset are Glide (ms), Vibrato, Smooth and Air; presets without them get 60, .8, .7, .5.
-// Levels are relative to the lead: every harmony voice is automatically matched to the lead's loudness first.
+// After the voices: Tune, Humanize, Breaths and S, Low cut, then Glide (ms), Vibrato, Smooth, Air and Blend.
+// Levels are relative to the lead: every harmony voice is automatically matched to the lead's loudness first,
+// so backing parts sit 6 to 12 dB under it, the way they're usually mixed.
+// Presets are grouped by the job the voices do: Lead, Doubles, Harmonies, Stacks and Effects.
 const std::vector<HarmonyPreset>& HarmoniesProcessor::presets()
 {
+    constexpr HarmonyPreset::V off { 0, -6, 0, 0 };
     static const std::vector<HarmonyPreset> list {
-        { "3rd Above", "Simple", "One harmony a 3rd above what you sing, in key. The classic harmony.",
-          { { 8, -3, 0, 0 }, { 0, -6, 0, 0 }, { 0, -6, 0, 0 }, { 0, -6, 0, 0 } }, .70f, .25f, .35f, 120 },
-        { "3rd Above and Below", "Simple", "A 3rd above on the left and a 3rd below on the right, around the lead.",
-          { { 8, -4, -.35f, 0 }, { 5, -4, .35f, 0 }, { 0, -6, 0, 0 }, { 0, -6, 0, 0 } }, .70f, .30f, .35f, 120 },
-        { "5th Above", "Simple", "One harmony a 5th above. Open and strong, works on almost any line.",
-          { { 10, -3, 0, 0 }, { 0, -6, 0, 0 }, { 0, -6, 0, 0 }, { 0, -6, 0, 0 } }, .70f, .25f, .35f, 120 },
-        { "9th Above", "Simple", "The note an octave plus one scale step above you. Bright, dreamy and open.",
-          { { 14, -5, 0, .5f }, { 0, -6, 0, 0 }, { 0, -6, 0, 0 }, { 0, -6, 0, 0 } }, .70f, .25f, .35f, 140 },
-        { "3rd and 5th (triad)", "Simple", "A full three-note chord: you, the 3rd and the 5th, spread left and right.",
-          { { 8, -4, -.4f, 0 }, { 10, -5, .4f, 0 }, { 0, -6, 0, 0 }, { 0, -6, 0, 0 } }, .75f, .30f, .30f, 130 },
-        { "9th Shimmer", "Simple", "A 3rd plus a quiet 9th on top, for a soft, open chord.",
-          { { 8, -5, -.4f, 0 }, { 14, -8, .4f, 1.0f }, { 0, -6, 0, 0 }, { 0, -6, 0, 0 } }, .70f, .35f, .30f, 140 },
+        // ---- Lead: your lead stays the star; these only make it fuller
+        { "Thicker Lead", "Lead", "Makes your lead fuller: a quiet double right behind it and a faint octave below for body. Nobody hears extra voices, just a bigger lead.",
+          { { 6, -13, 0, .25f }, { 1, -20, 0, -.8f }, off, off }, .70f, .45f, .20f, 140, 60.0f, .6f, .75f, .45f, .55f },
+        { "Lead with Octave Glow", "Lead", "A soft octave above, far back, that adds shine and lift to your lead without sounding like a second singer.",
+          { { 13, -15, 0, 1.2f }, off, off, off }, .70f, .45f, .15f, 200, 70.0f, .5f, .85f, .6f, .7f },
+        { "Lead with Low Shadow", "Lead", "A soft octave below, centred, for weight and depth under your lead. Good for verses and low, moody lines.",
+          { { 1, -15, 0, -.8f }, off, off, off }, .75f, .40f, .10f, 70, 60.0f, .5f, .75f, .3f, .6f },
+        { "Whisper Double", "Lead", "A breathy, whispered copy of your lead, for the airy, intimate sound of PinkPantheress or The Dare.",
+          { { 6, -11, .15f, 1.2f }, off, off, off }, .60f, .55f, .55f, 220, 60.0f, .5f, .9f, .9f, .5f },
 
-        { "Big Pop Stack", "Styles", "Stacked, polished pop harmonies in the style of Ariana Grande: 3rd, 5th, octave up and a double, spread wide.",
-          { { 8, -4, -.5f, .3f }, { 10, -6, .5f, 0 }, { 13, -9, -.2f, 1.0f }, { 6, -6, .3f, 0 } }, .80f, .45f, .25f, 150 },
-        { "Tight Robot Chord", "Styles", "Locked, perfectly in-tune chord with no human drift, inspired by Daft Punk's Instant Crush.",
-          { { 8, -3, -.3f, 0 }, { 10, -4, .3f, 0 }, { 1, -6, 0, 0 }, { 0, -6, 0, 0 } }, 1.0f, 0.0f, 0.0f, 80, 0.0f, 1.0f, 0.0f, 0.0f },
-        { "Choir Wash", "Styles", "A soft, wide choir behind the lead, like Odesza's big vocal washes. Add reverb after it.",
-          { { 8, -6, -.6f, 0 }, { 10, -7, .6f, 0 }, { 1, -8, -.2f, -1.0f }, { 13, -10, .2f, 1.0f } }, .60f, .70f, .20f, 180 },
-        { "Octaves Up and Down", "Styles", "Octave above and below with shifted tone, for a Flume-style future bass vocal.",
-          { { 13, -6, -.4f, 1.5f }, { 1, -6, .4f, -1.5f }, { 0, -6, 0, 0 }, { 0, -6, 0, 0 } }, .80f, .20f, .30f, 90 },
-        { "Airy Octave Double", "Styles", "A light octave above and a close double, for the airy sound of PinkPantheress or The Dare.",
-          { { 13, -8, -.25f, 2.0f }, { 6, -5, .25f, 0 }, { 0, -6, 0, 0 }, { 0, -6, 0, 0 } }, .60f, .50f, .40f, 200 },
-        { "Deep Octave Below", "Styles", "One deep octave under the lead for weight, like a pitched-down vocal chop.",
-          { { 1, -4, 0, -1.5f }, { 0, -6, 0, 0 }, { 0, -6, 0, 0 }, { 0, -6, 0, 0 } }, .80f, .15f, .30f, 60 },
+        // ---- Doubles: your own note, sung again as separate takes
+        { "Tight Double", "Doubles", "One double of your note, slightly off centre and tightly in time, like a well-practised second take. Polished pop.",
+          { { 6, -6, .2f, .2f }, off, off, off }, .85f, .35f, .25f, 120, 50.0f, .6f, .7f, .5f, .45f },
+        { "Loose Double", "Doubles", "One double that wanders in time and tuning like a real second take. Indie and bedroom-pop feel.",
+          { { 6, -6, -.25f, -.2f }, off, off, off }, .40f, .90f, .35f, 120, 90.0f, .25f, .7f, .5f, .5f },
+        { "Wide Doubles", "Doubles", "Two doubles of your note, hard left and right, with your lead in the middle. The classic wide chorus vocal.",
+          { { 6, -8, -.9f, .3f }, { 6, -8, .9f, -.3f }, off, off }, .70f, .65f, .30f, 140, 60.0f, .45f, .7f, .55f, .55f },
+        { "Quad Doubles", "Doubles", "Four doubles of your note spread across the stereo field, for a huge, gang-vocal chorus.",
+          { { 6, -10, -.95f, .3f }, { 6, -10, .95f, -.3f }, { 6, -11, -.45f, -.5f }, { 6, -11, .45f, .5f } }, .65f, .80f, .25f, 150, 70.0f, .4f, .7f, .55f, .6f },
+        { "Double + Octave Up", "Doubles", "A double of your note on one side and a light, falsetto-style octave above on the other.",
+          { { 6, -8, -.45f, .2f }, { 13, -11, .45f, 1.5f }, off, off }, .65f, .50f, .30f, 220, 70.0f, .45f, .85f, .7f, .55f },
 
-        { "Smooth R&B Stack", "Smooth", "Soft 3rd and 5th above that slide between notes like real backing singers, with a little air on top.",
-          { { 8, -5, -.45f, .3f }, { 10, -7, .45f, .3f }, { 0, -6, 0, 0 }, { 0, -6, 0, 0 } }, .65f, .40f, .25f, 140, 110.0f, .6f, .75f, .5f },
-        { "Gospel Stack", "Smooth", "A full four-part choir around you: 3rd below, 3rd and 5th above, and a soft octave below for weight.",
-          { { 5, -6, -.35f, -.3f }, { 8, -5, .35f, 0 }, { 10, -7, -.6f, .3f }, { 1, -10, .6f, -1.0f } }, .70f, .55f, .20f, 120, 80.0f, .7f, .65f, .45f },
-        { "Soft Falsetto Octave", "Smooth", "A light, breathy octave above, like a falsetto double. Sits right behind the lead.",
-          { { 13, -9, 0, 1.5f }, { 0, -6, 0, 0 }, { 0, -6, 0, 0 }, { 0, -6, 0, 0 } }, .60f, .35f, .35f, 220, 70.0f, .5f, .85f, .7f },
-        { "Second Singer 3rd", "Smooth", "A 3rd above that behaves like another person singing: looser tuning, its own vibrato, a slight delay.",
-          { { 8, -4, .2f, .4f }, { 0, -6, 0, 0 }, { 0, -6, 0, 0 }, { 0, -6, 0, 0 } }, .45f, .55f, .35f, 120, 120.0f, .35f, .6f, .45f },
-        { "Ghost Doubles", "Smooth", "Two quiet doubles of your own note, left and right, for a thicker lead that doesn't sound pitched.",
-          { { 6, -9, -.7f, .2f }, { 6, -9, .7f, -.2f }, { 0, -6, 0, 0 }, { 0, -6, 0, 0 } }, .50f, .70f, .40f, 150, 60.0f, .5f, .7f, .6f },
-        { "Low Warm 3rds", "Smooth", "A 3rd below and a 10th below, deeper and warmer, for a moody, low stack.",
-          { { 5, -5, -.35f, -.5f }, { 20, -8, .35f, -1.0f }, { 0, -6, 0, 0 }, { 0, -6, 0, 0 } }, .65f, .40f, .25f, 90, 90.0f, .6f, .7f, .4f },
+        // ---- Harmonies: one or two backing singers on other notes
+        { "3rd Above", "Harmonies", "One backing singer a 3rd above you, in key. The classic harmony.",
+          { { 8, -7, .15f, .3f }, off, off, off }, .55f, .55f, .25f, 140, 80.0f, .45f, .7f, .5f, .6f },
+        { "3rd Below", "Harmonies", "One backing singer a 3rd under you. Warmer and more supportive than a 3rd above.",
+          { { 5, -7, -.15f, -.3f }, off, off, off }, .55f, .55f, .25f, 120, 80.0f, .45f, .7f, .45f, .6f },
+        { "5th Above", "Harmonies", "One backing singer a 5th above. Open and strong, works on almost any line.",
+          { { 10, -8, .2f, .3f }, off, off, off }, .60f, .55f, .25f, 150, 80.0f, .45f, .7f, .5f, .6f },
+        { "6th Below", "Harmonies", "One backing singer a 6th under you, for the sweet, close harmony of country and soul ballads.",
+          { { 2, -7, -.2f, -.4f }, off, off, off }, .55f, .55f, .25f, 110, 80.0f, .45f, .7f, .45f, .6f },
+        { "3rds Above and Below", "Harmonies", "Two backing singers, a 3rd above on the left and a 3rd below on the right, around your lead.",
+          { { 8, -8, -.45f, .3f }, { 5, -8, .45f, -.3f }, off, off }, .55f, .60f, .25f, 130, 80.0f, .45f, .7f, .5f, .6f },
+        { "9th Shimmer", "Harmonies", "A 3rd above plus a quiet 9th on top, for a soft, dreamy, open sound.",
+          { { 8, -8, -.4f, .3f }, { 14, -12, .4f, 1.0f }, off, off }, .60f, .55f, .20f, 160, 80.0f, .45f, .75f, .6f, .65f },
+
+        // ---- Stacks: a whole backing section behind you
+        { "Pop Stack", "Stacks", "Polished pop backing in the style of Ariana Grande: 3rd, 5th and octave above plus a double, spread wide.",
+          { { 8, -9, -.55f, .3f }, { 10, -10, .55f, .2f }, { 13, -13, -.2f, 1.0f }, { 6, -10, .3f, 0 } }, .80f, .55f, .20f, 150, 60.0f, .5f, .7f, .5f, .65f },
+        { "R&B Stack", "Stacks", "Soft 3rd and 5th above that slide between notes like real backing singers, with a little air on top.",
+          { { 8, -9, -.45f, .3f }, { 10, -10, .45f, .3f }, { 5, -12, 0, -.4f }, off }, .60f, .65f, .20f, 140, 120.0f, .4f, .75f, .55f, .65f },
+        { "Gospel Choir", "Stacks", "A full four-part choir around you: 3rd below, 3rd and 5th above, and a soft octave below for weight.",
+          { { 5, -10, -.35f, -.3f }, { 8, -9, .35f, 0 }, { 10, -10, -.65f, .3f }, { 1, -13, .65f, -.8f } }, .60f, .70f, .15f, 110, 80.0f, .45f, .65f, .45f, .7f },
+        { "Choir Wash", "Stacks", "A soft, very wide choir far behind the lead, like Odesza's big vocal washes.",
+          { { 8, -11, -.7f, 0 }, { 10, -12, .7f, 0 }, { 1, -14, -.3f, -.8f }, { 13, -15, .3f, 1.0f } }, .55f, .85f, .10f, 180, 120.0f, .3f, .8f, .6f, .95f },
+        { "Low Warm Stack", "Stacks", "A 3rd below and a 10th below, deeper and warmer, for a moody, low backing.",
+          { { 5, -9, -.4f, -.5f }, { 20, -12, .4f, -.8f }, off, off }, .60f, .60f, .20f, 90, 90.0f, .45f, .7f, .4f, .65f },
+
+        // ---- Effects: the obviously processed sound, on purpose
+        { "Robot Chord", "Effects", "Locked, perfectly in-tune chord with no human drift, inspired by Daft Punk's Instant Crush.",
+          { { 8, -5, -.3f, 0 }, { 10, -6, .3f, 0 }, { 1, -8, 0, 0 }, off }, 1.0f, 0.0f, 0.0f, 80, 0.0f, 1.0f, 0.0f, 0.0f, .2f },
+        { "Future Bass Octaves", "Effects", "Octave above and below with shifted tone, for a Flume-style future bass vocal.",
+          { { 13, -7, -.45f, 1.5f }, { 1, -7, .45f, -1.5f }, off, off }, .85f, .20f, .25f, 90, 30.0f, .9f, .4f, .2f, .35f },
+        { "Pitched-Down Chop", "Effects", "One deep octave below with a darker tone, like a pitched-down vocal chop.",
+          { { 1, -4, 0, -2.0f }, off, off, off }, .90f, .10f, .25f, 50, 20.0f, 1.0f, .3f, .0f, .25f },
+        { "Chipmunk Octave", "Effects", "A bright octave above with a lighter, younger tone, like a sped-up vocal sample.",
+          { { 13, -5, 0, 3.0f }, off, off, off }, .90f, .10f, .30f, 200, 20.0f, 1.0f, .3f, .1f, .25f },
     };
     return list;
 }
@@ -103,22 +125,23 @@ juce::AudioProcessorValueTreeState::ParameterLayout HarmoniesProcessor::createLa
     {
         const String n = "Voice " + String (v + 1) + " ";
         layout.add (std::make_unique<AudioParameterChoice> (ParameterID { voiceId (v, "interval"), 1 }, n + "Interval", intervals, defaults[v]));
-        add (voiceId (v, "level"), n + "Level", { -30.0f, 6.0f }, -3.0f, db1);
+        add (voiceId (v, "level"), n + "Level", { -30.0f, 6.0f }, -7.0f, db1);
         add (voiceId (v, "pan"), n + "Pan", { -1.0f, 1.0f }, 0.0f, panText);
         add (voiceId (v, "tone"), n + "Tone", { -4.0f, 4.0f }, 0.0f, toneText);
     }
 
     NormalisableRange<float> lowCut (20.0f, 400.0f); lowCut.setSkewForCentre (120.0f);
-    add ("tune",       "Tune",          { 0.0f, 1.0f }, 0.70f, pct);
-    add ("humanize",   "Humanize",      { 0.0f, 1.0f }, 0.25f, pct);
+    add ("tune",       "Tune",          { 0.0f, 1.0f }, 0.60f, pct);
+    add ("humanize",   "Humanize",      { 0.0f, 1.0f }, 0.55f, pct);
     add ("consonants", "Breaths and S", { 0.0f, 1.0f }, 0.35f, pct);
     add ("focus",      "Ignore background", { 0.0f, 1.0f }, 0.50f, pct);
     NormalisableRange<float> glide (0.0f, 300.0f); glide.setSkewForCentre (60.0f);
     add ("glide",      "Glide",         glide, 60.0f, ms);
-    add ("vibrato",    "Vibrato",       { 0.0f, 1.0f }, 0.80f, pct);
+    add ("vibrato",    "Vibrato",       { 0.0f, 1.0f }, 0.25f, pct);
     add ("smooth",     "Smooth",        { 0.0f, 1.0f }, 0.70f, pct);
     add ("air",        "Air",           { 0.0f, 1.0f }, 0.50f, pct);
     add ("width",      "Width",         { 0.0f, 1.0f }, 1.00f, pct);
+    add ("blend",      "Blend",         { 0.0f, 1.0f }, 0.60f, pct);
     add ("low_cut",    "Harmony Low Cut", lowCut, 120.0f, hz);
     add ("lead",       "Lead Level",    { -60.0f, 6.0f }, 0.0f, leadDb);
     add ("harmonies",  "Harmonies Level", { -24.0f, 12.0f }, 0.0f, db1);
@@ -134,12 +157,14 @@ HarmoniesProcessor::HarmoniesProcessor()
     auto p = [this] (const juce::String& id) { auto* v = state.getRawParameterValue (id); jassert (v != nullptr); return v; };
     p_key = p ("key"); p_scale = p ("scale"); p_tune = p ("tune"); p_humanize = p ("humanize");
     p_consonants = p ("consonants"); p_focus = p ("focus");
-    p_glide = p ("glide"); p_vibrato = p ("vibrato"); p_smooth = p ("smooth"); p_air = p ("air"); p_width = p ("width"); p_lead = p ("lead"); p_harm = p ("harmonies"); p_lowCut = p ("low_cut");
+    p_glide = p ("glide"); p_vibrato = p ("vibrato"); p_smooth = p ("smooth"); p_air = p ("air"); p_width = p ("width"); p_blend = p ("blend"); p_lead = p ("lead"); p_harm = p ("harmonies"); p_lowCut = p ("low_cut");
     for (int v = 0; v < kVoices; ++v)
     {
         p_int[v] = p (voiceId (v, "interval")); p_level[v] = p (voiceId (v, "level"));
         p_pan[v] = p (voiceId (v, "pan")); p_tone[v] = p (voiceId (v, "tone"));
     }
+    // a new Harmonies starts on the classic 3rd above
+    for (int i = 0; i < getNumPrograms(); ++i) if (getProgramName (i) == "3rd Above") setCurrentProgram (i);
     engine.prepare (sr);
     setLatencySamples (engine.latency());
     startTimerHz (10);
@@ -174,6 +199,7 @@ void HarmoniesProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     gainsInit = false;
     for (int c = 0; c < 2; ++c) { lowCut1[c].reset(); lowCut2[c].reset(); }
     lastLowCut = -1.0f;
+    blendBus.prepare (sr);
     engineListening = false;
 }
 
@@ -252,6 +278,7 @@ void HarmoniesProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
     float* dR = dryDelay.getWritePointer (1);
     float peakLead = 0.0f, peakHarm = 0.0f;
 
+    const float blendNow = juce::jlimit (0.0f, 1.0f, p_blend->load());
     const int cap = (int) mono.size();
     for (int pos = 0; pos < n; pos += cap)
     {
@@ -284,6 +311,7 @@ void HarmoniesProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
             }
             hL = lowCut2[0].process (lowCut1[0].process (hL));
             hR = lowCut2[1].process (lowCut1[1].process (hR));
+            blendBus.process (hL, hR, blendNow);
             peakLead = std::max (peakLead, std::abs (leadL * leadGain));
             peakHarm = std::max (peakHarm, std::max (std::abs (hL), std::abs (hR)));
 
@@ -370,7 +398,7 @@ void HarmoniesProcessor::setCurrentProgram (int index)
         set (voiceId (v, "tone"), p.v[v].tone);
     }
     set ("tune", p.tune); set ("humanize", p.humanize); set ("consonants", p.consonants); set ("low_cut", p.lowCut);
-    set ("glide", p.glide); set ("vibrato", p.vibrato); set ("smooth", p.smooth); set ("air", p.air); set ("width", 1.0f);
+    set ("glide", p.glide); set ("vibrato", p.vibrato); set ("smooth", p.smooth); set ("air", p.air); set ("width", 1.0f); set ("blend", p.blend);
     ++presetChanges;
 }
 
