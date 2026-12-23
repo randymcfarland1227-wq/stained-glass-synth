@@ -96,3 +96,13 @@ jobs:
           gh release create "$TAG" "$RUNNER_TEMP/Harmonies-mac.zip" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
             --title "Harmonies $TAG" --notes-file INSTALL-Harmonies.md
+
+      - name: Keep a private draft download for test builds (any branch but main)
+        if: github.ref != 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="harmonies-test-${{ github.run_number }}"
+          gh release create "$TAG" "$RUNNER_TEMP/Harmonies-mac.zip" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
+            --title "Harmonies test build $TAG (draft, not published)" --notes "Test build from ${{ github.ref_name }}."
