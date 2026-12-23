@@ -101,7 +101,12 @@ private:
     double period = 400, inMidi = 60, lastRaw[3] {}, center1 = 60, center2 = 60;
     int target = -1; double heldTime = 0;
     double corr = 0, corrPrev = 0, corrTarget = 0; int sinceHop = 0;
-    double outMidi = 60, outPrev = 60, noteTime = 0, vibDepth2 = 0, longCenter = 60, phraseTime = 0; int jumpHops = 0;
+    double outMidi = 60, outPrev = 60, noteTime = 0, vibDepth2 = 0, phraseTime = 0; int jumpHops = 0;
+    // the note the singer is holding: an average over one vibrato cycle, moved forward by its drift
+    double noteCenter = 60, prevIn = 60;
+    std::array<float, 192> boxIn {}, boxW {}, boxHist {}; int boxPos = 0, boxN = 0, boxHistPos = 0; double boxDrift = 0;
+    // flatten: how much of the singer's own movement is replaced by the steady note (0 = all kept)
+    double flat = 0, flatPrev = 0, centerPrev = 60, corrOut = 0, corrOutPrev = 0;
     std::array<double, 16> recentIn {}; int recentW = 0, recentN = 0;
     // background screening state
     struct EchoSlot { float midi = 0, db = -200; };
@@ -109,8 +114,10 @@ private:
     bool segActive = false, echoLock = false, tailLock = false;
     float segMidi = 0, notePeakDb = -200, tailMinDb = 0, echoDb = -200, singDb = -200; int segHops = 0;
     double rangeMidi = 0, rangeSecs = 0;   // the singer's usual pitch, learned as they sing
+    std::array<float, 30> levelHist {}; int levelPos = 0; float levelSlope = 0;   // how fast the level is changing
     // the correction is delayed so it lines up with the moment of the voice being shifted
-    std::vector<float> corrRing; int corrW = 0, corrDelay = 0;
+    struct CorrStep { float corr = 0, center = 60, flat = 0; };
+    std::vector<CorrStep> corrRing; int corrW = 0, corrDelay = 0;
     void updateCorrDelay();
     float wetMix = 0, origMix = 0, robotNow = 0;
     float c_voiced = 0, c_orig = 0, c_param = 0;

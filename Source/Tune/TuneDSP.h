@@ -183,6 +183,15 @@ public:
         {
             int best = minTau;
             for (int t = minTau; t < maxTau; ++t) if (diff[(size_t) t] < diff[(size_t) best]) best = t;
+            // The deepest dip can be a whole number of cycles (an octave or more too low) when the voice is just
+            // starting or rough. Take the shortest dip that is nearly as deep instead.
+            const float nearly = diff[(size_t) best] * 1.25f + 0.04f;
+            for (int t = minTau + 1; t < best - 1; ++t)
+                if (diff[(size_t) t] < nearly && diff[(size_t) t] <= diff[(size_t) t - 1] && diff[(size_t) t] <= diff[(size_t) t + 1])
+                {
+                    const double ratio = (double) best / t;
+                    if (std::abs (ratio - std::round (ratio)) < 0.12) { best = t; break; }
+                }
             if (diff[(size_t) best] < (wasVoiced ? 0.35f : 0.25f)) tau = best;
             else if (prefMaxTau > 0) { tau = best; weak = true; }   // too unclear, unless it's the track and the voice is in range
         }
@@ -302,9 +311,15 @@ public:
     void setLatency (int samples) { L = samples; }
 
     // x: input sample. voiced/period: from the detector (period in samples).
-    // outPeriod: the period the output should have (samples). formant: grain read speed (1 = keep the voice's character).
-    float process (float x, bool voiced, double period, double outPeriod, double formant)
+    // The output pitch is the voice's own pitch, cycle by cycle (so its natural movement stays exactly as sung),
+    // blended toward a steady note by 'flat' (0 = keep all of the voice's movement, 1 = a dead-steady note at
+    // centrePeriod), then moved by 'shiftSemis'. formant: grain read speed (1 = keep the voice's character).
+    float process (float x, bool voiced, double period, double centrePeriod, double flat, double shiftSemis, double formant)
     {
+        lnCentre = std::log (std::clamp (centrePeriod, 8.0, (double) N / 16));
+        flatNow = std::clamp (flat, 0.0, 1.0);
+        shiftRatio = std::pow (2.0, -shiftSemis / 12.0);
+        const double outPeriod = periodFor (period);
         in[(size_t) (n & mask)] = x;
         const double T = std::clamp (period, 16.0, (double) N / 16);
 
@@ -367,6 +382,13 @@ public:
     }
 
     float dry() const { return in[(size_t) ((n - 1 - L) & mask)]; }   // input, delayed by the latency
+
+    // The output period for a voice cycle of length T (samples).
+    double periodFor (double T) const
+    {
+        const double lnT = std::log (std::clamp (T, 8.0, (double) N / 16));
+        return std::exp ((1.0 - flatNow) * lnT + flatNow * lnCentre) * shiftRatio;
+    }
     float lastCoverage() const { return coverage; }
 
 private:
@@ -381,41 +403,62 @@ private:
 
     void placeGrain (double s, double H, double Tout, double formant)
     {
-        // choose the analysis mark closest to where this grain sits in input time, among the
-        // ones whose whole grain has already arrived
+        // The grain for this output cycle comes from where it sits in input time. Usually that falls between two
+        // of the voice's cycles: the grain is then a blend of both, weighted by how close each is. (Picking just
+        // the nearest one makes the output jump a whole cycle now and then, every time a cycle has to be repeated
+        // or skipped to move the pitch; on a real voice, whose cycles all differ a little, that's a faint, regular
+        // flutter.) Only cycles whose whole grain has already arrived can be used.
         const double want = s - L;
         const double latestIn = (double) n - 3;
-        int bestIdx = -1; double bestD = 1e300;
+        const double Hin = H * formant;
+        int nearIdx = -1; double nearD = 1e300;
+        int before = -1, after = -1;   // marks just before and just after 'want' (index 0 = newest)
         for (int k = 0; k < markCount; ++k)
         {
-            const auto& m = marks[(size_t) ((markHead - 1 - k + (int) marks.size()) % (int) marks.size())];
-            const double Hin = H * formant;
-            if (m.pos + Hin > latestIn) continue;
+            const auto& m = mark (k);
             if (m.pos - Hin < (double) n - N + 8) break;
-            const double d = std::abs (m.pos - want);
-            if (d < bestD) { bestD = d; bestIdx = k; }
-            else if (m.pos < want) break;
-        }
-        if (bestIdx >= 0 && bestD < 1.5 * std::max (Tout, 32.0))
-        {
-            const auto& m = marks[(size_t) ((markHead - 1 - bestIdx + (int) marks.size()) % (int) marks.size())];
-            lastTout = Tout;
-            H = std::max (m.T / formant, Tout);
-            const int64_t j0 = std::max ((int64_t) std::ceil (s - H), n);
-            const int64_t j1 = (int64_t) std::floor (s + H);
-            const double invH = 1.0 / H;
-            for (int64_t j = j0; j <= j1; ++j)
+            const bool complete = m.pos + Hin <= latestIn;
+            if (m.pos > want) { if (complete) after = k; continue; }
+            before = k;
+            if (complete)
             {
-                const double u = (double) j - s;
-                const float win = (float) (0.5 + 0.5 * std::cos (kPi * u * invH));
-                const float v = read (m.pos + u * formant);
-                ola[(size_t) (j & mask)] += win * v;
-                wsum[(size_t) (j & mask)] += win;
+                const double d = want - m.pos;
+                if (d < nearD) { nearD = d; nearIdx = k; }
             }
-            lastGrainAt = s;
+            break;
         }
+        if (after >= 0 && std::abs (mark (after).pos - want) < nearD) { nearD = std::abs (mark (after).pos - want); nearIdx = after; }
+        if (nearIdx < 0 || nearD >= 1.5 * std::max (Tout, 32.0)) { nextSyn = s + lastTout; return; }
+
+        int ia = nearIdx, ib = nearIdx; double alpha = 0;
+        if (before >= 0 && after >= 0 && after == before - 1)
+        {
+            const auto& ma = mark (before); const auto& mb = mark (after);
+            const double span = mb.pos - ma.pos;
+            if (span > 1.0 && span < 1.6 * std::max (ma.T, mb.T)) { ia = before; ib = after; alpha = std::clamp ((want - ma.pos) / span, 0.0, 1.0); }
+        }
+        const auto& ma = mark (ia); const auto& mb = mark (ib);
+        const double T = (1.0 - alpha) * ma.T + alpha * mb.T;
+        lastTout = Tout;
+        H = std::max (T / formant, Tout);
+        const int64_t j0 = std::max ((int64_t) std::ceil (s - H), n);
+        const int64_t j1 = (int64_t) std::floor (s + H);
+        const double invH = 1.0 / H;
+        const float wa = (float) (1.0 - alpha), wb = (float) alpha;
+        for (int64_t j = j0; j <= j1; ++j)
+        {
+            const double u = (double) j - s;
+            const float win = (float) (0.5 + 0.5 * std::cos (kPi * u * invH));
+            float v = wa * read (ma.pos + u * formant);
+            if (wb > 0.0f) v += wb * read (mb.pos + u * formant);
+            ola[(size_t) (j & mask)] += win * v;
+            wsum[(size_t) (j & mask)] += win;
+        }
+        lastGrainAt = s;
         nextSyn = s + lastTout;
     }
+
+    const Mark& mark (int k) const { return marks[(size_t) ((markHead - 1 - k + (int) marks.size()) % (int) marks.size())]; }
 
     // Length of the cycle that ends 'tau' after 'from', searched around 'centre' (samples).
     double findCycle (double from, double centre) const
@@ -472,6 +515,7 @@ private:
     bool marking = false, synActive = false;
     double lastMark = 0, lastMarkT = 100, nextSyn = 0, lastGrainAt = 0, lastTout = 100;
     float wetGain = 0, coverage = 0;
+    double lnCentre = 5.0, flatNow = 0, shiftRatio = 1;
 };
 
 // ---------------------------------------------------------------- robot voice (channel vocoder)

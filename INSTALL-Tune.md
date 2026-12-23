@@ -1,4 +1,6 @@
-# Vocal Tune (version 1)
+# Vocal Tune (version 1.1)
+
+**New in 1.1: smoother on a real voice.** Held notes get a steady correction, so your own wobble and vibrato ride on top as you sang them instead of being chased a moment late. Small wobbles no longer restart the note (that made the pitch dip and come back), notes you let fade stay tuned to the end, and each cycle of your voice blends into the next, so the tuned voice is smoother. Your settings and presets carry over.
 
 Your own pitch correction, made to be simple: tell it the key, pick how natural or robotic you want it, and sing. The pitch picture shows the note you sang and the note that comes out, so you can see what it is doing.
 
@@ -32,7 +34,7 @@ If it ever sounds wrong, it is almost always the key. Set the key again, or choo
 ## The knobs
 
 - **Speed:** how fast a note gets pulled in tune. Slow sounds natural, fastest is the hard-tuned robot sound.
-- **Humanize:** on long held notes, leaves your natural drift alone and only fixes the overall pitch.
+- **Humanize:** on long held notes, leaves your natural slow drift alone and only fixes the overall pitch. Lower lands long notes more exactly.
 - **Keep slides:** lets scoops into notes and slides between notes through, so they don't sound stepped.
 - **Vibrato:** how much of your own vibrato stays. 100% keeps it, 0% irons it flat.
 - **Ignore background:** for vocals with the track or an echo bleeding in. Higher leaves the echo, the track and quiet tails untuned, so they pass through as recorded instead of warbling. Lower tunes soft, breathy singing more. 50% suits most takes.

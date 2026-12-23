@@ -390,6 +390,74 @@ void writeWav (const juce::AudioBuffer<float>& b, const juce::File& f, double sr
         }
 }
 
+
+// A test vocal closer to a real singer: every note drifts and wobbles on its own (slow, uneven movement of a
+// third of a semitone or so, like a real voice, on top of the vibrato), notes are sung louder and softer, and
+// the last note of each phrase fades away by about 20 dB while it is still being sung.
+Vocal makeLiveVocal (double sr, double seconds)
+{
+    Vocal v = makeVocal (sr, seconds, 0, 18, true, 5, true);
+    juce::Random rnd (21);
+    v.audio.clear();
+    auto* d = v.audio.getWritePointer (0);
+    const int N = v.audio.getNumSamples();
+    double phase = 0;
+    for (size_t ni = 0; ni < v.notes.size(); ++ni)
+    {
+        const auto [a, b] = v.notes[ni];
+        double ph[3], rate[3], amp[3];
+        for (int k = 0; k < 3; ++k) { ph[k] = rnd.nextDouble() * 6.28; rate[k] = 0.6 + 2.8 * rnd.nextDouble(); amp[k] = 7 + 7 * rnd.nextDouble(); }
+        const double levelDb = -10.0 * rnd.nextDouble();
+        const bool fades = ni % 4 == 3;
+        for (int i = a; i < b && i < N; ++i)
+        {
+            const double t = (i - a) / sr;
+            double wob = 0;
+            for (int k = 0; k < 3; ++k) wob += amp[k] * std::sin (2 * kPi * rate[k] * t + ph[k]);
+            const double midi = v.sung[(size_t) i] + wob / 100.0;
+            v.sung[(size_t) i] = (float) midi;
+            const double f0 = 440.0 * std::pow (2.0, (midi - 69) / 12.0);
+            phase += f0 / sr; if (phase > 1) phase -= 1;
+            double s = 0;
+            for (int h = 1; h * f0 < std::min (7500.0, sr * 0.45); ++h) s += formantGain (h * f0, 1.0) * std::sin (2 * kPi * h * phase);
+            double env = std::min (1.0, t / 0.02) * std::min (1.0, (b - i) / sr / 0.04) * std::pow (10.0, levelDb / 20.0);
+            if (fades) env *= std::pow (10.0, -20.0 * (i - a) / (double) (b - a) / 20.0);
+            d[i] = (float) (s * env * 0.35 + (rnd.nextFloat() * 2 - 1) * 0.002 * env);
+        }
+    }
+    return v;
+}
+
+// How much the tuner itself makes the pitch wobble: the output's pitch minus the input's, through each held
+// note, with the slow part (the correction settling) taken out. 0 = the correction is a steady offset.
+double tunerShake (const juce::AudioBuffer<float>& in, const juce::AudioBuffer<float>& out, const Vocal& v, double sr, int latency)
+{
+    const int win = (int) (sr * 0.04), hopS = (int) (sr * 0.005);
+    double sum = 0; int nNotes = 0;
+    for (auto [a, e] : v.notes)
+    {
+        std::vector<double> diff;
+        for (int s = a + (int) (0.2 * sr); s + win < e - (int) (0.05 * sr); s += hopS)
+        {
+            if (s + latency + win >= out.getNumSamples()) break;
+            const double hz0 = 440.0 * std::pow (2.0, (v.sung[(size_t) (s + win / 2)] - 69) / 12.0);
+            const double hi = measurePitch (in.getReadPointer (0) + s, win, sr, hz0);
+            const double ho = measurePitch (out.getReadPointer (0) + s + latency, win, sr, hz0);
+            if (hi > 0 && ho > 0) diff.push_back (1200 * std::log2 (ho / hi));
+        }
+        const int k = 40;   // 200 ms
+        if ((int) diff.size() < 2 * k + 10) continue;
+        double var = 0; int n = 0;
+        for (int i = k / 2; i < (int) diff.size() - k / 2; ++i)
+        {
+            double m = 0; for (int j = i - k / 2; j < i + k / 2; ++j) m += diff[(size_t) j];
+            const double x = diff[(size_t) i] - m / k; var += x * x; ++n;
+        }
+        sum += std::sqrt (var / n); ++nNotes;
+    }
+    return nNotes > 0 ? sum / nNotes : 1000;
+}
+
 // C major key (A minor has the same notes), mid voice.
 void setKeyC (VocalTuneProcessor& p) { setParam (p, "key", 0); setParam (p, "scale", (float) vt::Major); setParam (p, "voice", 1); }
 } // namespace
@@ -460,6 +528,33 @@ double landedShare (const juce::AudioBuffer<float>& b, const Vocal& v, double sr
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
+    // Render mode: TuneTest --render in.wav out.wav "Preset name" key scale voice [param=value ...]
+    // runs a recording through the plugin (for listening tests) and writes the result with the delay removed.
+    if (argc >= 8 && juce::String (argv[1]) == "--render")
+    {
+        juce::AudioFormatManager fm; fm.registerBasicFormats();
+        std::unique_ptr<juce::AudioFormatReader> rd (fm.createReaderFor (juce::File (argv[2])));
+        if (rd == nullptr) { std::cout << "can't read " << argv[2] << "\n"; return 1; }
+        const double rsr = rd->sampleRate;
+        juce::AudioBuffer<float> src ((int) rd->numChannels, (int) rd->lengthInSamples);
+        rd->read (&src, 0, (int) rd->lengthInSamples, 0, true, true);
+        juce::AudioBuffer<float> mono (1, src.getNumSamples()); mono.clear();
+        for (int c = 0; c < src.getNumChannels(); ++c) mono.addFrom (0, 0, src, c, 0, src.getNumSamples(), 1.0f / src.getNumChannels());
+        VocalTuneProcessor p; p.setCurrentProgram (presetIndex (argv[4]));
+        setParam (p, "key", (float) std::atoi (argv[5])); setParam (p, "scale", (float) std::atoi (argv[6])); setParam (p, "voice", (float) std::atoi (argv[7]));
+        for (int a = 8; a < argc; ++a)
+        {
+            const juce::String kv (argv[a]);
+            setParam (p, kv.upToFirstOccurrenceOf ("=", false, false).toRawUTF8(), kv.fromFirstOccurrenceOf ("=", false, false).getFloatValue());
+        }
+        auto out = run (p, stereo (mono), rsr, 256);
+        const int lat = p.getLatencySamples();
+        juce::AudioBuffer<float> aligned (1, mono.getNumSamples()); aligned.clear();
+        aligned.copyFrom (0, 0, out, 0, lat, mono.getNumSamples() - lat);
+        writeWav (aligned, juce::File (argv[3]), rsr);
+        std::cout << "rendered " << argv[4] << ", latency " << lat << " samples\n";
+        return 0;
+    }
     const juce::File outDir (argc > 1 ? juce::String (argv[1]) : juce::File::getCurrentWorkingDirectory().getChildFile ("tune-renders").getFullPathName());
     outDir.createDirectory();
     const double sr = 48000;
@@ -546,6 +641,49 @@ int main (int argc, char** argv)
         }
     }
     if (std::getenv ("VT_BLEED")) return failures == 0 ? 0 : 1;
+
+
+    // ---- a voice that wobbles, drifts, sings softer and fades (closer to a real take)
+    std::cout << "Real-voice movement (drift, wobble, soft and fading notes):\n";
+    {
+        auto live = makeLiveVocal (sr, 12.0);
+        const auto lin = stereo (live.audio);
+        writeWav (lin, outDir.getChildFile ("live-input.wav"), sr);
+        const auto asSung = analyse (lin, live, sr, 0);
+        print ("as sung", asSung);
+        for (const auto& name : { "Natural Polish", "Ari Pop Polish" })
+        {
+            VocalTuneProcessor p; p.setCurrentProgram (presetIndex (name)); setKeyC (p);
+            auto out = run (p, lin, sr, 512);
+            const auto st = analyse (out, live, sr, p.getLatencySamples());
+            const double shake = tunerShake (lin, out, live, sr, p.getLatencySamples());
+            print (name, st);
+            std::cout << "    wobble added by the tuner: " << juce::String (shake, 1) << " cents\n";
+            check (st.meanNoteOffset < asSung.meanNoteOffset * 0.5, juce::String (name) + " pulls a moving voice in tune");
+            check (shake < 3.5, juce::String (name) + " doesn't add its own wobble to a moving voice");
+            if (juce::String (name) == "Natural Polish") writeWav (out, outDir.getChildFile ("live-natural.wav"), sr);
+        }
+        // fading notes stay tuned to the end (Hard Tune, so any untuned stretch shows)
+        VocalTuneProcessor p; p.setCurrentProgram (presetIndex ("Hard Tune")); setKeyC (p);
+        auto out = run (p, lin, sr, 512);
+        const int win = (int) (sr * 0.04); int n = 0, onNote = 0;
+        for (size_t ni = 3; ni < live.notes.size(); ni += 4)
+        {
+            const auto [a, e] = live.notes[ni];
+            for (int s = a + (int) (0.5 * (e - a)); s + win < e - (int) (0.06 * sr); s += (int) (0.01 * sr))
+            {
+                const double want = live.target[(size_t) s];
+                const double hz = measurePitch (out.getReadPointer (0) + s + p.getLatencySamples(), win, sr, 440.0 * std::pow (2.0, (want - 69) / 12.0));
+                if (hz <= 0) continue;
+                const double c = 1200 * std::log2 (hz / 440.0) + 6900 - want * 100;
+                if (std::getenv ("VT_FADE")) std::printf ("    note %d at %.2f: %.1f cents\n", (int) ni, (s - a) / (double) (e - a), c);
+                ++n; if (std::abs (c) < 8.0) ++onNote;
+            }
+        }
+        const double pct = 100.0 * onNote / std::max (1, n);
+        std::cout << "  fading notes, second half: " << juce::String (pct, 1) << "% on the note (" << n << " readings)\n";
+        check (n > 50 && pct > 90, "notes fading away stay tuned to the end");
+    }
 
     std::cout << "Pitch (cents from the intended note):\n";
     const auto dryStats = analyse (in, vocal, sr, 0);

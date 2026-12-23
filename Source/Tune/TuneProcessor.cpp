@@ -181,12 +181,13 @@ void VocalTuneProcessor::prepareToPlay (double sampleRate, int)
     currentLatency = latencyFor (voice, sr);
     setLatencySamples (currentLatency);
     dryLine.setSize (2, bufN);
-    corrRing.assign ((size_t) bufN, 0.0f); corrW = 0;
+    corrRing.assign ((size_t) bufN, CorrStep {}); corrW = 0;
     updateCorrDelay();
     dryLine.clear(); dryW = 0;
     voiced = false; unvoicedHops = 0; target = -1; corr = corrPrev = corrTarget = 0; sinceHop = 0; hopCount = 0;
+    flat = flatPrev = corrOut = corrOutPrev = 0; boxN = 0; boxDrift = 0;
     echoHist.assign ((size_t) std::ceil (1.3 / hopSec), EchoSlot {}); echoPos = 0;
-    segActive = echoLock = tailLock = false; segMidi = 0; notePeakDb = -200; echoDb = -200; singDb = -200; segHops = 0;
+    segActive = echoLock = tailLock = false; levelHist.fill (-200.0f); levelPos = 0; levelSlope = 0; segMidi = 0; notePeakDb = -200; echoDb = -200; singDb = -200; segHops = 0;
     rangeMidi = 0; rangeSecs = 0; detector.setPreferred (0, 0, 0);
     wetMix = 0; origMix = hearOriginal.load() ? 1.0f : 0.0f;
     c_voiced = (float) (1 - std::exp (-1.0 / (0.006 * sr)));
@@ -257,6 +258,13 @@ void VocalTuneProcessor::updateCorrDelay()
 // The Ignore background control sets how far under the singing each of these has to be.
 vt::PitchDetector::Result VocalTuneProcessor::screen (const vt::PitchDetector::Result& r)
 {
+    // how fast the level is changing (dB per second, over the last ~80 ms)
+    {
+        const int L = (int) levelHist.size();
+        const float old = levelHist[(size_t) levelPos];
+        levelHist[(size_t) levelPos] = r.rmsDb; levelPos = (levelPos + 1) % L;
+        levelSlope = old > -150.0f && r.rmsDb > -150.0f ? (r.rmsDb - old) / (float) (L * hopSec) : 0.0f;
+    }
     const float f = juce::jlimit (0.0f, 1.0f, p_focus->load() / 100.0f);
     const int n = (int) echoHist.size();
     EchoSlot slot;
@@ -269,8 +277,11 @@ vt::PitchDetector::Result VocalTuneProcessor::screen (const vt::PitchDetector::R
     {
         const float m = (float) vt::midiFromHz (sr / r.period);
         const bool newNote = ! segActive || std::abs (m - segMidi) > 0.6f;
+        const bool wasActive = segActive, wasTail = tailLock;
         // level gate against the singer's usual level (a new note has to start closer to it)
-        const float gateDb = singDb > -150 ? singDb - (30.0f - 12.0f * f) - (segActive ? 10.0f : 0.0f) : -200.0f;
+        // (a note that is already being sung may fade a long way before it's let go, as long as it fades
+        // slowly like a voice does, not fast like an echo dying away)
+        const float gateDb = singDb > -150 ? singDb - (30.0f - 12.0f * f) - (segActive ? (levelSlope > -70.0f ? 22.0f : 10.0f) : 0.0f) : -200.0f;
         bool sung = r.rmsDb > gateDb;
         if (newNote)
         {
@@ -278,7 +289,10 @@ vt::PitchDetector::Result VocalTuneProcessor::screen (const vt::PitchDetector::R
             // echo: the same note sung 0.15 to 1.2 s ago, clearly louder than this
             const float quieter = 4.0f + 8.0f * f;
             const int from = (int) std::round (0.15 / hopSec), to = std::min (n - 1, (int) std::round (1.2 / hopSec));
-            for (int k = from; k <= to && sung; ++k)
+            // Only where the voice starts again (after a gap, or out of a note's dying tail): a note sung on
+            // without a break that drifts or slips isn't an echo, even when it has grown quieter than its start.
+            const bool fresh = ! wasActive || wasTail;
+            for (int k = from; k <= to && sung && fresh; ++k)
             {
                 const auto& h = echoHist[(size_t) ((echoPos - k + 2 * n) % n)];
                 if (h.db > -150 && std::abs (h.midi - m) < 0.3f && h.db > r.rmsDb + quieter) { echoLock = true; echoDb = h.db; break; }
@@ -289,12 +303,20 @@ vt::PitchDetector::Result VocalTuneProcessor::screen (const vt::PitchDetector::R
         if (echoLock && r.rmsDb > echoDb - 3.0f) echoLock = false;   // got as loud as the original: it's sung
         // tail: died well down from the note's peak (echo and reverb hanging on after the singer stopped)
         notePeakDb = std::max (notePeakDb, r.rmsDb);
-        if (! tailLock && r.rmsDb < notePeakDb - (16.0f - 8.0f * f)) { tailLock = true; tailMinDb = r.rmsDb; }
+        // A singer's own fade (a soft ending, a note sung quieter after its attack) is slow and stays tuned:
+        // switching the tuning off in the middle of a sung note made the pitch jump back and forth. The room and
+        // echo die away fast once the singer stops (tens of dB within a breath), and those are left alone.
+        // Very far down from the note's peak it's left alone whatever the speed.
+        const bool fastFall = levelSlope < -70.0f;
+        if (! tailLock && r.rmsDb < notePeakDb - (16.0f - 8.0f * f) && (fastFall || r.rmsDb < notePeakDb - 34.0f))
+        { tailLock = true; tailMinDb = r.rmsDb; }
         if (tailLock)
         {
             tailMinDb = std::min (tailMinDb, r.rmsDb);
             if (r.rmsDb > tailMinDb + 8.0f) { tailLock = false; notePeakDb = r.rmsDb; }   // swelled back up: singing again
         }
+        // A note dying away: keep it tuned the way it was (switching the tuning off in the middle of a sung note
+        // made the pitch jump back and forth), unless it has faded right down to the level of the room.
         if (echoLock || tailLock) sung = false;
         if (sung)
         {
@@ -339,6 +361,7 @@ void VocalTuneProcessor::control (const vt::PitchDetector::Result& rIn)
             target = -1; heldTime = 0;
             corr = corrPrev = shift;   // a new phrase starts uncorrected, then glides in at the speed
             noteTime = 0; vibDepth2 = 0; phraseTime = 0; recentN = 0;
+            boxN = 0; boxDrift = 0; noteCenter = prevIn = m; flat = 0;
         }
         lastRaw[0] = lastRaw[1]; lastRaw[1] = lastRaw[2]; lastRaw[2] = m;
         // median of three removes single-frame octave slips
@@ -356,15 +379,23 @@ void VocalTuneProcessor::control (const vt::PitchDetector::Result& rIn)
         // Two ways to spot one: the pitch sits well away from the line for a moment, or it moved
         // faster over the last 32 ms than any vibrato can (a step in a fast run).
         const double vibRms = std::sqrt (vibDepth2);
-        const double jump = std::max (0.45, 2.2 * vibRms);
+        // Each false restart made the pitch dip and come back, so a held note's own movement must not count.
+        const double jump = std::max (0.7, 2.4 * vibRms);
         const double away = inMidi - center2;
         const double moved = recentN >= 12 ? inMidi - recentIn[(size_t) ((recentW + 16 - 12) & 15)] : 0.0;
+        // A smaller quick move also has to land nearer another note of the key than the one being held: a real
+        // voice's own drift and wobble (a third of a semitone or more) must not count.
+        const bool otherNote = target < 0 || vt::nearestAllowed (inMidi + shift, allowedNotes()) != target;
         const bool step = std::abs (moved) > std::max (0.35, 2.2 * vibRms) && std::abs (away) > std::max (0.3, 1.6 * vibRms)
-                          && moved * away > 0;
+                          && moved * away > 0 && (otherNote || std::abs (moved) > 0.6);
         recentIn[(size_t) recentW] = inMidi; recentW = (recentW + 1) & 15; recentN = std::min (recentN + 1, 16);
         if (step || std::abs (away) > jump)
         {
-            if (step || ++jumpHops >= 2) { center1 = center2 = inMidi; noteTime = 0; jumpHops = 0; corr = shift; }
+            if (step || ++jumpHops >= 2)
+            {
+                center1 = center2 = inMidi; noteTime = 0; jumpHops = 0; corr = shift;
+                boxN = 0; boxDrift = 0; noteCenter = inMidi;
+            }
         }
         else jumpHops = 0;
         const double fc = 3.5 + 40.0 * std::exp (-noteTime / 0.035);
@@ -412,37 +443,73 @@ void VocalTuneProcessor::control (const vt::PitchDetector::Result& rIn)
             w *= t * t * (3 - 2 * t);
         }
 
-        // Humanize: on a held note, slow wandering of the note is left alone; only the overall
-        // offset from the note gets corrected.
+        // The note being held, measured so the correction is a steady offset: the singer's vibrato, scoops and
+        // small wobbles then ride on top exactly as sung, instead of being chased a moment late (which swings the
+        // pitch back and forth). An average over one vibrato cycle (about 0.18 s) cancels the vibrato and still
+        // follows a note that drifts; moments where the pitch is moving fast (a scoop, a slide) count less.
+        // Humanize: once a note has been held a while, its slow drift is left alone too (higher = more).
         const double hum = p_humanize->load() / 100.0;
-        if (heldTime <= 0.12) longCenter = center2;
-        else longCenter += (1.0 - std::exp (-hopSec / 0.4)) * (center2 - longCenter);
-        const double hh = heldTime > 0.12 ? hum * std::min (1.0, (heldTime - 0.12) / 0.25) : 0.0;
-        const double noteRef = (1.0 - hh) * center2 + hh * longCenter;
-        corrTarget = shift + w * ((target - (noteRef + shift)) - (1.0 - vk) * dev);
+        const double slope = std::abs (inMidi - prevIn) / hopSec;   // semitones per second
+        prevIn = inMidi;
+        const double sw = 1.0 / (1.0 + (slope / 3.0) * (slope / 3.0));
+        {
+            const int K = (int) boxIn.size();
+            const int len = std::max (1, std::min (K, (int) std::lround (0.182 / hopSec)));
+            boxIn[(size_t) boxPos] = (float) inMidi; boxW[(size_t) boxPos] = (float) sw;
+            boxPos = (boxPos + 1) % K; boxN = std::min (boxN + 1, len);
+            double sx = 0, sww = 0;
+            for (int k = 1; k <= boxN; ++k)
+            {
+                const int i = (boxPos - k + K) % K;
+                sx += (double) boxW[(size_t) i] * boxIn[(size_t) i]; sww += boxW[(size_t) i];
+            }
+            const double box = sww > 1e-6 ? sx / sww : inMidi;
+            // The average describes the middle of its window, so a note that is drifting would be corrected late
+            // (it would sit off the note by the drift). Two averages one window apart give the drift itself,
+            // with the vibrato still cancelled, and the estimate is moved forward to now.
+            boxHist[(size_t) boxHistPos] = (float) box; boxHistPos = (boxHistPos + 1) % K;
+            double est = box;
+            if (boxN >= len && noteTime > 2.0 * len * hopSec)
+            {
+                const double before = boxHist[(size_t) ((boxHistPos - 1 - len + 2 * K) % K)];
+                const double drift = std::clamp ((box - before) / (len * hopSec), -2.0, 2.0);   // semitones per second
+                boxDrift += (1.0 - std::exp (-hopSec / 0.1)) * (drift - boxDrift);
+                est = box + boxDrift * 0.5 * len * hopSec;
+            }
+            const double tauH = 0.3 * hum * std::clamp ((noteTime - 0.25) / 0.4, 0.0, 1.0);
+            noteCenter = tauH < 1e-3 ? est : noteCenter + (1.0 - std::exp (-hopSec / tauH)) * (est - noteCenter);
+        }
+
+        // How far the note gets moved, and how much of the singer's own movement is swapped for the steady note
+        // (the Vibrato control; none of it while Keep slides lets a slide through).
+        corrTarget = shift + w * (target - (noteCenter + shift));
+        const double flatTarget = w * (1.0 - vk);
 
         const double tauMs = speedToMs (p_speed->load());
         const double g = tauMs < 0.3 ? 1.0 : 1.0 - std::exp (-hopSec * 1000.0 / tauMs);
         corr += g * (corrTarget - corr);
+        flat += g * (flatTarget - flat);
         corr = std::clamp (corr, -14.0, 14.0);
     }
     else if (voiced && ++unvoicedHops > 3)
     {
         voiced = false;
     }
-    outPrev = outMidi;
-    outMidi = inMidi + corr;
-    if (! voiced) outPrev = outMidi;
+    // what comes out: the singer's own pitch (or the steady note, by 'flat'), moved by the correction
+    outPrev = outMidi; flatPrev = flat; centerPrev = noteCenter; corrOutPrev = corrOut;
+    corrOut = corr;
+    outMidi = (1.0 - flat) * inMidi + flat * noteCenter + corr;
+    if (! voiced) { outPrev = outMidi; flatPrev = flat; centerPrev = noteCenter; corrOutPrev = corrOut; }
 
     // editor history
     const int w = histWrite.load (std::memory_order_relaxed);
     const bool show = voiced && unvoicedHops == 0;
     histIn[(size_t) w].store (show ? (float) inMidi : 0.0f, std::memory_order_relaxed);
-    histOut[(size_t) w].store (show ? (float) (inMidi + corr) : 0.0f, std::memory_order_relaxed);
+    histOut[(size_t) w].store (show ? (float) outMidi : 0.0f, std::memory_order_relaxed);
     histTarget[(size_t) w].store (show ? (float) target : 0.0f, std::memory_order_relaxed);
     histWrite.store ((w + 1) % kHistory, std::memory_order_release);
     nowVoiced.store (show);
-    if (show) { nowIn.store ((float) inMidi); nowOut.store ((float) (inMidi + corr)); nowTarget.store ((float) target); }
+    if (show) { nowIn.store ((float) inMidi); nowOut.store ((float) outMidi); nowTarget.store ((float) target); }
 
     // Find key: count the notes that were held steadily
     if (keyListen.load() && show)
@@ -554,10 +621,18 @@ void VocalTuneProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
             sinceHop = 0;
         }
         const double frac = (double) sinceHop / hop; ++sinceHop;
-        corrRing[(size_t) corrW] = (float) (outPrev + (outMidi - outPrev) * std::min (1.0, frac));
+        {
+            const double fr = std::min (1.0, frac);
+            auto& cs = corrRing[(size_t) corrW];
+            cs.corr = (float) (corrOutPrev + (corrOut - corrOutPrev) * fr);
+            cs.center = (float) (centerPrev + (noteCenter - centerPrev) * fr);
+            cs.flat = (float) (flatPrev + (flat - flatPrev) * fr);
+        }
         const int cN = (int) corrRing.size();
-        const double outM = corrRing[(size_t) ((corrW - corrDelay + cN) % cN)];
+        const CorrStep cs = corrRing[(size_t) ((corrW - corrDelay + cN) % cN)];
         corrW = (corrW + 1) % cN;
+        // pitch for the robot voice (the detector's reading; the shifter itself follows the voice's real cycles)
+        const double outM = (1.0 - cs.flat) * inMidi + cs.flat * cs.center + cs.corr;
 
         sMix += c_param * (mixT - sMix);
         sRobot += c_param * (robotT - sRobot);
@@ -565,7 +640,7 @@ void VocalTuneProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
 
         const double outHz = vt::hzFromMidi (outM);
         const double fmt = std::pow (2.0, (double) sFormant / 12.0);
-        const float shifted = shifter.process (mono, voiced, period, sr / outHz, fmt);
+        const float shifted = shifter.process (mono, voiced, period, sr / vt::hzFromMidi (cs.center), cs.flat, cs.corr, fmt);
         const float dryMono = shifter.dry();
 
         // between notes (breaths, S and T sounds) the dry voice passes straight through
